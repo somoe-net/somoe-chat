@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>somoe chat · 实时聊天小屋</title>
+    <meta
+      name="description"
+      content="somoe chat —— 一间清新治愈的实时聊天小屋：连接 chat.gbk.ink，随时和朋友们说说话。"
+    />
+    <meta name="author" content="QiuMonster" />
+    <meta name="robots" content="noindex, nofollow" />
+
+    <meta name="theme-color" content="#fff9f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#191c3a" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="somoe chat" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>"
+    />
+    <link rel="stylesheet" href="/ZCOOLKuaiLe-Regular/ZCOOLKuaiLe-Regular.css" />
+    <script>
+      ;(function () {
+        try {
+          var t = localStorage.getItem('somoe-chat-theme')
+          if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark')
+          }
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

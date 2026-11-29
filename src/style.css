@@ -1,0 +1,772 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* fresh & healing, cream base —— 与 somoe-blog-journal 同一套手账色板 */
+  --color-paper: #fff9f2;
+  --color-paper-dark: #f4ebe0;
+  --color-paper-card: #ffffff;
+  --color-ink: #5b5248;
+  --color-ink-soft: #a69c8f;
+  --color-line: #ecdfcd;
+  --color-accent: #ff9d76;
+  --color-washi-pink: #f9c8d9;
+  --color-washi-yellow: #fbe7a1;
+  --color-washi-blue: #bbddf5;
+  --color-washi-green: #bfe8d5;
+  --color-washi-purple: #d9ccf2;
+
+  /* soft diffuse shadows, no hard offsets */
+  --shadow-tape: 0 2px 8px rgba(190, 168, 138, 0.22);
+  --shadow-card: 0 6px 24px rgba(190, 168, 138, 0.16);
+  --shadow-card-hover: 0 14px 34px rgba(190, 168, 138, 0.26);
+  --shadow-page: 0 10px 36px rgba(190, 168, 138, 0.18);
+  --shadow-sticker: 0 4px 14px rgba(255, 157, 118, 0.35);
+
+  --font-hand: "ZCOOL KuaiLe", "Segoe Print", "KaiTi", "楷体", cursive;
+  --font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui,
+    sans-serif;
+
+  /* 自己消息的贴纸渐变气泡（亮色：暖粉渐变）+ 折叠渐隐遮罩近似色 */
+  --own-bubble-gradient: linear-gradient(135deg, var(--color-accent), #f78fb3);
+  --own-bubble-fade: #fb9b95;
+}
+
+/* starry-night healing: deep indigo with luminous pastels */
+.dark {
+  --color-paper: #141630;
+  --color-paper-dark: #1e2142;
+  --color-paper-card: #191c3a;
+  --color-ink: #ede9ff;
+  --color-ink-soft: #a3a7d4;
+  --color-line: #303462;
+  --color-accent: #ffa8a0;
+
+  --color-washi-pink: #f79fc4;
+  --color-washi-yellow: #ffd98e;
+  --color-washi-blue: #8fb7ff;
+  --color-washi-green: #8fdcbd;
+  --color-washi-purple: #b9a3f5;
+
+  /* deep night shadows with a hint of glow */
+  --shadow-tape: 0 2px 10px rgba(5, 4, 24, 0.45);
+  --shadow-card: 0 8px 28px rgba(5, 4, 24, 0.55);
+  --shadow-card-hover: 0 14px 40px rgba(5, 4, 24, 0.7);
+  --shadow-page: 0 12px 44px rgba(5, 4, 24, 0.6);
+  --shadow-sticker: 0 4px 18px rgba(247, 159, 196, 0.35);
+
+  /* 自己消息气泡的暗色适配：accent / washi-pink 掺入夜靛蓝 → 深玫红渐变，白字仍清晰 */
+  --own-bubble-gradient: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 45%, #221d3f),
+    color-mix(in srgb, var(--color-washi-pink) 38%, #221d3f)
+  );
+  --own-bubble-fade: color-mix(in srgb, var(--color-accent) 45%, #221d3f);
+}
+
+/* AMOLED 纯黑（设置 → 系统「纯黑背景」开启且处于暗色时生效）：纸面换纯黑系，
+   邻近面压暗保留层次，线条更收敛；OLED 屏幕纯黑像素断电省电 */
+.dark[data-amoled='1'] {
+  --color-paper: #000000;
+  --color-paper-dark: #101018;
+  --color-paper-card: #08080c;
+  --color-ink: #f4f0ff;
+  --color-ink-soft: #9c9cb8;
+  --color-line: #1f1f2a;
+
+  --shadow-tape: 0 2px 10px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.7);
+  --shadow-card-hover: 0 14px 40px rgba(0, 0, 0, 0.8);
+  --shadow-page: 0 12px 44px rgba(0, 0, 0, 0.75);
+  --shadow-sticker: 0 4px 18px rgba(247, 159, 196, 0.25);
+
+  /* 自己气泡掺色基底换近黑，渐变更贴纯黑底 */
+  --own-bubble-gradient: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 42%, #12100f),
+    color-mix(in srgb, var(--color-washi-pink) 35%, #12100f)
+  );
+  --own-bubble-fade: color-mix(in srgb, var(--color-accent) 42%, #12100f);
+}
+
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
+
+/* 长 token（URL、base64、长数字串等）强制断行：Tailwind 无此内置类，
+   项目多处使用（消息富文本 / 纯文本），缺失会导致横向溢出 */
+@utility break-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* 强调色色板（设置 → 系统选择，html[data-accent]；亮暗各自适配） */
+[data-accent='coral'] {
+  --color-accent: #ff7a6b;
+}
+.dark[data-accent='coral'] {
+  --color-accent: #ff968a;
+}
+[data-accent='rose'] {
+  --color-accent: #f26d9d;
+}
+.dark[data-accent='rose'] {
+  --color-accent: #ff8bb5;
+}
+[data-accent='grape'] {
+  --color-accent: #9d7bf2;
+}
+.dark[data-accent='grape'] {
+  --color-accent: #b39bff;
+}
+[data-accent='ocean'] {
+  --color-accent: #4f9cf9;
+}
+.dark[data-accent='ocean'] {
+  --color-accent: #74b3ff;
+}
+[data-accent='matcha'] {
+  --color-accent: #3fbf87;
+}
+.dark[data-accent='matcha'] {
+  --color-accent: #5fd6a2;
+}
+[data-accent='sunset'] {
+  --color-accent: #ff9345;
+}
+.dark[data-accent='sunset'] {
+  --color-accent: #ffaa66;
+}
+[data-accent='sakura'] {
+  --color-accent: #f78fc9;
+}
+.dark[data-accent='sakura'] {
+  --color-accent: #ffa6d8;
+}
+
+/* 新消息入场动画：底部新到的消息淡入 + 上浮；回溯/翻页加载不播 */
+@keyframes msg-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.msg-enter-anim {
+  animation: msg-enter 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-enter-anim {
+    animation: none;
+  }
+}
+
+/* PIN 输错抖动（AppLock 锁定界面） */
+@keyframes pin-shake-kf {
+  10%,
+  90% {
+    transform: translateX(-2px);
+  }
+  20%,
+  80% {
+    transform: translateX(4px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-7px);
+  }
+  40%,
+  60% {
+    transform: translateX(7px);
+  }
+}
+.pin-shake {
+  animation: pin-shake-kf 0.45s ease-in-out;
+}
+
+/* every enabled button shows the hand cursor */
+button:not(:disabled),
+[role='button']:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+/* washi-tape scrollbar, rounded like a rolled sticker strip */
+* {
+  scrollbar-width: thin;
+  scrollbar-color:
+    color-mix(in srgb, var(--color-accent) 45%, transparent)
+    color-mix(in srgb, var(--color-paper-dark) 55%, transparent);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-paper-dark) 55%, transparent);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-washi-pink) 75%, transparent);
+}
+.dark * {
+  scrollbar-color:
+    color-mix(in srgb, var(--color-accent) 60%, transparent)
+    color-mix(in srgb, var(--color-ink) 14%, transparent);
+}
+.dark ::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--color-ink) 14%, transparent);
+}
+.dark ::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-washi-pink) 85%, transparent);
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--color-ink);
+  overflow: hidden;
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(1100px 700px at 85% -10%, rgba(255, 203, 166, 0.22), transparent 60%),
+    radial-gradient(900px 650px at -10% 108%, rgba(187, 221, 245, 0.2), transparent 55%);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* night aurora glow */
+.dark body {
+  background-image:
+    radial-gradient(1000px 640px at 82% -12%, rgba(124, 92, 255, 0.14), transparent 60%),
+    radial-gradient(900px 600px at -8% 110%, rgba(64, 140, 220, 0.12), transparent 55%),
+    radial-gradient(700px 500px at 50% 125%, rgba(247, 159, 196, 0.07), transparent 60%);
+}
+
+/* ---------- 聊天区背景纹理（和纸质感，纯 CSS 图案；plain = 保持默认） ---------- */
+[data-chat-bg]:not([data-chat-bg='plain']) {
+  background-color: var(--color-paper);
+}
+
+/* 方格纸（手帐网格） */
+[data-chat-bg='grid'] {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+/* 点阵纸（子弹笔记） */
+[data-chat-bg='dots'] {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--color-ink) 13%, transparent) 1.2px,
+    transparent 1.3px
+  );
+  background-size: 22px 22px;
+}
+
+/* 鳞纹（水波/和纸叠纹） */
+[data-chat-bg='waves'] {
+  background-image:
+    repeating-radial-gradient(
+      circle at 50% 100%,
+      transparent 0 9px,
+      color-mix(in srgb, var(--color-ink) 5%, transparent) 9px 10px,
+      transparent 10px 18px
+    ),
+    repeating-radial-gradient(
+      circle at 50% 0%,
+      transparent 0 9px,
+      color-mix(in srgb, var(--color-ink) 5%, transparent) 9px 10px,
+      transparent 10px 18px
+    );
+  background-size: 28px 28px;
+}
+
+/* 落樱（散落的粉彩花瓣） */
+[data-chat-bg='blossom'] {
+  background-image:
+    radial-gradient(9px 5px at 14% 18%, color-mix(in srgb, var(--color-washi-pink) 42%, transparent), transparent 100%),
+    radial-gradient(7px 4px at 23% 12%, color-mix(in srgb, var(--color-washi-pink) 30%, transparent), transparent 100%),
+    radial-gradient(8px 4px at 58% 42%, color-mix(in srgb, var(--color-washi-yellow) 38%, transparent), transparent 100%),
+    radial-gradient(6px 4px at 66% 36%, color-mix(in srgb, var(--color-washi-yellow) 26%, transparent), transparent 100%),
+    radial-gradient(9px 5px at 82% 78%, color-mix(in srgb, var(--color-washi-purple) 34%, transparent), transparent 100%),
+    radial-gradient(7px 4px at 90% 71%, color-mix(in srgb, var(--color-washi-purple) 24%, transparent), transparent 100%),
+    radial-gradient(8px 4px at 38% 86%, color-mix(in srgb, var(--color-washi-green) 30%, transparent), transparent 100%),
+    radial-gradient(6px 4px at 44% 92%, color-mix(in srgb, var(--color-washi-green) 22%, transparent), transparent 100%);
+  background-size: 260px 260px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-washi-yellow) 60%, transparent);
+}
+.dark ::selection {
+  background: color-mix(in srgb, var(--color-washi-purple) 55%, transparent);
+}
+
+@layer components {
+  .font-hand {
+    font-family: var(--font-hand);
+  }
+
+  /* pastel washi tape with torn zigzag ends */
+  .washi {
+    position: absolute;
+    width: 7rem;
+    height: 1.5rem;
+    opacity: 0.85;
+    clip-path: polygon(
+      2.5% 0, 97.5% 0, 100% 20%, 97.5% 40%, 100% 60%, 97.5% 80%, 100% 100%,
+      0 100%, 2.5% 80%, 0 60%, 2.5% 40%, 0 20%
+    );
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.26) 0 5px,
+      transparent 5px 13px
+    );
+    filter: drop-shadow(0 2px 4px rgba(190, 168, 138, 0.3));
+    pointer-events: none;
+  }
+  .dark .washi {
+    opacity: 0.75;
+    filter: drop-shadow(0 2px 5px rgba(5, 4, 24, 0.55));
+  }
+
+  .dashed-frame {
+    border: 2px dashed color-mix(in srgb, var(--color-ink-soft) 55%, transparent);
+  }
+
+  /* card entrance animation */
+  .rise-in {
+    animation: rise-in 0.5s ease-out both;
+  }
+
+  /* message bubble entrance: sticker pop */
+  .msg-in {
+    animation: msg-in 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  /* route change: blur dissolve */
+  .dissolve-enter-active {
+    transition: opacity 0.5s ease, filter 0.5s ease, transform 0.5s ease;
+  }
+  .dissolve-leave-active {
+    transition: opacity 0.3s ease, filter 0.3s ease, transform 0.3s ease;
+  }
+  .dissolve-enter-from {
+    opacity: 0;
+    filter: blur(14px);
+    transform: scale(1.02);
+  }
+  .dissolve-leave-to {
+    opacity: 0;
+    filter: blur(10px);
+    transform: scale(0.99);
+  }
+
+  /* small fade for floating buttons */
+  .fade-up-enter-active,
+  .fade-up-leave-active {
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .fade-up-enter-from,
+  .fade-up-leave-to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  /* mobile room drawer slide */
+  .drawer-enter-active,
+  .drawer-leave-active {
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .drawer-enter-from,
+  .drawer-leave-to {
+    transform: translateX(-100%);
+  }
+
+  /* room-info drawer slides from right */
+  .drawer-right-enter-active,
+  .drawer-right-leave-active {
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .drawer-right-enter-from,
+  .drawer-right-leave-to {
+    transform: translateX(100%);
+  }
+
+  /* sanitized Matrix formatted_body rich text */
+  .rich-text a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    overflow-wrap: anywhere;
+  }
+  .rich-text img {
+    max-width: min(100%, 14rem);
+    max-height: 11rem;
+    border-radius: 0.75rem;
+    margin: 0.15rem 0;
+  }
+  .rich-text pre {
+    background: color-mix(in srgb, var(--color-paper-dark) 70%, transparent);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    overflow-x: auto;
+    margin: 0.25rem 0;
+  }
+  /* 代码块复制按钮：hover 显现（JS 渲染后注入） */
+  .rich-text pre.has-copy-btn {
+    position: relative;
+  }
+  .rich-text .code-copy-btn {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    padding: 0.15rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--color-ink-soft);
+    background: color-mix(in srgb, var(--color-paper-card) 85%, transparent);
+    border: 1px solid var(--color-line);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    cursor: pointer;
+  }
+  .rich-text pre:hover .code-copy-btn {
+    opacity: 1;
+  }
+  .rich-text code {
+    background: color-mix(in srgb, var(--color-paper-dark) 70%, transparent);
+    border-radius: 0.25rem;
+    padding: 0.1em 0.35em;
+  }
+  .rich-text pre code {
+    background: transparent;
+    padding: 0;
+  }
+  /* 代码块语法高亮（自研 tokenizer；和纸低饱和配色） */
+  .rich-text .hl-comment {
+    color: #9c9284;
+    font-style: italic;
+  }
+  .rich-text .hl-string {
+    color: #b0604c;
+  }
+  .rich-text .hl-number {
+    color: #94701f;
+  }
+  .rich-text .hl-keyword {
+    color: #7a66ad;
+  }
+  .rich-text .hl-constant {
+    color: #3f8a68;
+  }
+  .rich-text .hl-tag {
+    color: #ab5a66;
+  }
+  .dark .rich-text .hl-comment {
+    color: #8d9377;
+  }
+  .dark .rich-text .hl-string {
+    color: #d8a077;
+  }
+  .dark .rich-text .hl-number {
+    color: #dfb45c;
+  }
+  .dark .rich-text .hl-keyword {
+    color: #b3a3e6;
+  }
+  .dark .rich-text .hl-constant {
+    color: #7fc8a9;
+  }
+  .dark .rich-text .hl-tag {
+    color: #e08b95;
+  }
+  /* 自己气泡内的代码块：底是深色渐变，token 换亮色系保证对比 */
+  .own-bubble .hl-comment {
+    color: #b7bda6;
+  }
+  .own-bubble .hl-string {
+    color: #f0b598;
+  }
+  .own-bubble .hl-number {
+    color: #f5cf87;
+  }
+  .own-bubble .hl-keyword {
+    color: #cabdf5;
+  }
+  .own-bubble .hl-constant {
+    color: #9fdcc0;
+  }
+  .own-bubble .hl-tag {
+    color: #f0a3ad;
+  }
+  /* 自己气泡内的代码块/行内码底色：亮色主题 --color-paper-dark 是浅米色，
+     白字与亮色 token 落上去几乎不可读；统一改深藏青底（暗色主题同款色）保证对比 */
+  .own-bubble .rich-text pre {
+    background: rgba(30, 33, 66, 0.85);
+  }
+  .own-bubble .rich-text code {
+    background: rgba(30, 33, 66, 0.6);
+  }
+  /* pre 内层 code 恢复透明：code 是行内元素，深底会按行盒逐行绘制，
+     每行代码后面叠出一条更深的横条；整块底色只由 pre 提供 */
+  .own-bubble .rich-text pre code {
+    background: transparent;
+  }
+  .rich-text blockquote {
+    border-left: 3px solid color-mix(in srgb, var(--color-accent) 60%, transparent);
+    padding-left: 0.6rem;
+    margin: 0.25rem 0;
+    opacity: 0.85;
+  }
+  /* GFM 表格：细线 + 纸感表头；超宽表格在气泡内横向滚动 */
+  .rich-text table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 0.35rem 0;
+    line-height: 1.5;
+  }
+  .rich-text th,
+  .rich-text td {
+    border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent);
+    padding: 0.25rem 0.55rem;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  .rich-text th {
+    background: color-mix(in srgb, var(--color-paper-dark) 80%, transparent);
+    font-weight: 700;
+  }
+  /* 自己的渐变气泡内：边线 / 表头换白色半透明（同 @ pill / 剧透的白系配色） */
+  .own-bubble .rich-text th,
+  .own-bubble .rich-text td {
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+  .own-bubble .rich-text th {
+    background: rgba(255, 255, 255, 0.25);
+  }
+  .rich-text p {
+    margin: 0;
+  }
+  .rich-text h1,
+  .rich-text h2,
+  .rich-text h3,
+  .rich-text h4,
+  .rich-text h5,
+  .rich-text h6 {
+    font-size: 1em;
+    font-weight: 700;
+    margin: 0.2em 0;
+  }
+  .rich-text ul,
+  .rich-text ol {
+    margin: 0.25rem 0;
+    padding-left: 1.25rem;
+  }
+
+  /* @ 提及 pill（renderMentionPills 输出的 span）：带 userid 的可点击开名片 */
+  .mention-pill {
+    display: inline-block;
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    color: var(--color-accent);
+    border-radius: 0.45em;
+    padding: 0.05em 0.4em;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .mention-pill.mention-me,
+  .mention-pill.mention-room {
+    background: color-mix(in srgb, var(--color-washi-yellow) 45%, transparent);
+    color: color-mix(in srgb, var(--color-ink) 80%, var(--color-washi-yellow));
+  }
+
+  /* 防剧透（||…|| → data-mx-spoiler）：默认模糊遮罩，点击揭示再点收起 */
+  .mx-spoiler {
+    filter: blur(0.4em);
+    background: color-mix(in srgb, var(--color-ink) 18%, transparent);
+    border-radius: 0.3em;
+    cursor: pointer;
+    transition:
+      filter 0.15s ease,
+      background 0.15s ease;
+    user-select: none;
+  }
+  .mx-spoiler.revealed {
+    filter: none;
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    cursor: auto;
+    user-select: auto;
+  }
+
+  /* 提及我的消息：淡黄纸底 + 左侧 washi 黄胶带条（自己的消息不标；@room 同样高亮） */
+  .mention-row {
+    border-color: color-mix(in srgb, var(--color-washi-yellow) 65%, var(--color-line)) !important;
+    background-color: color-mix(
+      in srgb,
+      var(--color-washi-yellow) 22%,
+      var(--color-paper-card)
+    ) !important;
+    box-shadow:
+      inset 3px 0 0 0 color-mix(in srgb, var(--color-washi-yellow) 85%, transparent),
+      var(--shadow-tape);
+  }
+
+  /* 自己的贴纸渐变气泡：背景由 --own-bubble-gradient 提供（暗色 .dark 覆盖为深玫红） */
+  .own-bubble {
+    background-image: var(--own-bubble-gradient);
+  }
+
+  /* 自己的贴纸渐变气泡内：@ pill / 剧透换高对比配色（粉底配粉字几乎不可见，改白系） */
+  .own-bubble .mention-pill {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+  }
+  .own-bubble .mention-pill.mention-me,
+  .own-bubble .mention-pill.mention-room {
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--color-accent);
+  }
+  .own-bubble .mx-spoiler {
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .own-bubble .mx-spoiler.revealed {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  /* gently floating stickers */
+  .float-slow {
+    animation: float-y 3.6s ease-in-out infinite;
+  }
+  .float-slower {
+    animation: float-y 4.8s ease-in-out infinite reverse;
+  }
+
+  /* "正在输入" bouncing dots */
+  .typing-dot {
+    animation: typing-blink 1.2s ease-in-out infinite;
+  }
+  .typing-dot:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .typing-dot:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes typing-blink {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* 消息跳转定位高亮（搜索结果点击后短暂停留的底色） */
+@keyframes jump-flash {
+  0%,
+  55% {
+    background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.jump-flash {
+  animation: jump-flash 2.6s ease-out both;
+  border-radius: 1rem;
+}
+
+/* 暗色模式：白底大图刺眼，轻度调暗；悬停恢复原亮度看清细节 */
+.dark .msg-image {
+  filter: brightness(0.82);
+  transition: filter 0.2s ease;
+}
+.dark .msg-image:hover {
+  filter: brightness(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in,
+  .msg-in,
+  .dissolve-enter-active,
+  .dissolve-leave-active,
+  .fade-up-enter-active,
+  .fade-up-leave-active,
+  .drawer-enter-active,
+  .drawer-leave-active,
+  .float-slow,
+  .float-slower,
+  .typing-dot {
+    animation: none;
+    transition: none;
+  }
+}

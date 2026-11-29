@@ -1,0 +1,113 @@
+# Somoe Chat
+
+[English](./README.md) | **简体中文**
+
+一个自托管的 [Matrix](https://matrix.org/) 聊天 Web 客户端，手账纸胶带风格界面，默认对接 [Tuwunel](https://github.com/matrix-construct/tuwunel) 等 Matrix 家庭服务器。
+
+- 项目官网：<https://chat.somoe.net>
+- 在线体验：<https://chat.somoe.xyz>
+- 开源仓库：<https://github.com/somoe-net/somoe-chat>
+- 更新日志：[CHANGELOG.md](./CHANGELOG.md)
+
+不依赖任何 Matrix SDK：客户端层（登录 / 同步 / 房间 / 媒体）为纯 `fetch` 实现的 Client-Server API v3，构建产物为纯静态文件，克隆、改配置、构建、托管四步即可跑起一个属于自己的聊天室。
+
+## 页面展示
+
+**登录页**
+
+![登录页](public/intro/somoe-chat-login.webp)
+
+**注册页**
+
+![注册页](public/intro/somoe-chat-register.webp)
+
+**聊天主页**
+
+![聊天主页](public/intro/somoe-chat-home.webp)
+
+**空间页**
+
+![空间页](public/intro/somoe-chat-space.webp)
+
+**空间信息**
+
+![空间信息](public/intro/somoe-chat-space-info.webp)
+
+**创建房间**
+
+![创建房间](public/intro/somoe-chat-room-create.webp)
+
+**设置**
+
+![设置](public/intro/somoe-chat-settings.webp)
+
+**通知设置**
+
+![通知设置](public/intro/somoe-chat-settings-notice.webp)
+
+**深色模式**
+
+![深色模式](public/intro/somoe-chat-dark-mode.webp)
+
+**AMOLED 模式**
+
+![AMOLED 模式](public/intro/somoe-chat-amoled-mode.webp)
+
+## 功能亮点
+
+- **多通道登录**：密码登录、SSO（OpenID Connect）、扫码登录（MSC4108）、游客访问；支持注册开放（邀请码 + 邮箱验证）与昵称 / Matrix ID 注册流；登录页服务器下拉支持「互联联邦」分组（外站账号可直接登录）
+- **消息能力**：回复与话题串、消息编辑与撤回、划词引用、表情回应、@提及、Markdown 渲染与代码语法高亮、防剧透文本、GFM 表格、投票、转发、书签收藏、消息操作菜单（右键 / 悬停 / 长按）
+- **多媒体**：图片 / 文件 / 语音消息（波形可视化）、贴纸表情包、Lottie 动图、图片灯箱、链接预览卡、语音播报
+- **LX 分享卡片**：音乐 / 文章 / 动态 / 友链四类分享协议解析，卡片与富文本双渲染模式，可全局切换
+- **房间管理**：房间二维码邀请、批量邀请、成员面板、房间备注与置顶、话题与通知设置、房间统计、房间搜索
+- **数据手账**：聊天记录导出（Markdown / 自包含 HTML，含统计四宫格、24 小时分布、发言榜）、会话设备管理
+- **体验细节**：亮 / 暗 / AMOLED 主题与强调色色板、界面缩放、聊天宽度、应用锁 PIN、通知历史面板、节日氛围特效、双击快捷回应、无边距（edge-to-edge）模式
+
+## 技术栈
+
+- Vue 3 + TypeScript + Vite
+- Tailwind CSS 4
+- 自研 Matrix 客户端层（登录 / 同步 / 房间 / 媒体 / E2EE 预留）
+- lottie-web、qrcode、jsqr、fflate 等轻量依赖
+
+## 文档
+
+- [快速开始](./docs/快速开始.md)——环境、安装、开发、构建、部署（含 nginx 示例）、配置项、本地存储键
+- [架构简介](./docs/架构简介.md)——目录结构、分层、同步数据流、消息渲染管线、状态与持久化
+
+## 本地开发
+
+```bash
+pnpm install
+pnpm dev     # 开发服务器，默认 http://localhost:5173
+pnpm build   # 类型检查 + 生产构建，产物在 dist/
+```
+
+## 配置
+
+所有配置集中在 `src/config/`，构建前按需修改：
+
+- [`chat.config.ts`](./src/config/chat.config.ts)——全局配置：品牌、默认服务器、同步参数、界面尺寸等
+- [`instance.ts`](./src/config/instance.ts)——站点实例配置：互联联邦站点列表、关于页链接与主理人卡、注册联系邮箱、自动加入房间（干净模板见 [`instance.example.ts`](./src/config/instance.example.ts)）
+
+多数个性化项留空即自动隐藏对应 UI：联邦列表留空则登录页与关于页不显示「互联联邦」区块，主理人卡置 `null` 则关于页不展示，联系邮箱留空则注册页不显示申请入口。
+
+## 部署
+
+`pnpm build` 产出的 `dist/` 为纯静态文件，任意静态托管 / 反向代理即可部署（nginx 同域反代示例见[快速开始](./docs/快速开始.md)）；也可以打包为桌面客户端分发。
+
+## 素材版权与免责声明
+
+本仓库**代码**以 [MIT License](./LICENSE) 开源；代码许可不覆盖素材——内置的表情 / 贴纸 / 动图等素材版权归各原权利人所有：
+
+- **QQ / 微信相关表情素材与数据**：`public/sticker_library/dotlottie/`、`posters/` 中的 QQ 动图，`src/config/qqface.ts` / `qqfaceNt.ts` / `wechatEmoji.ts` 中的表情数据，以及 `qface`、`wechat-emojis` 两个依赖提供的数据，版权归腾讯所有，仅供个人学习研究，请勿商用。相关功能默认关闭（`src/config/packs.ts` 对应行已注释）；是否启用由使用者自行决定，由此产生的版权责任由使用者自行承担。
+- **角色贴纸包**（M1 / M4 / 白 / 蓝）：版权归画师所有，仅供个人交流使用。
+- **Lottie 动态表情素材**（`dotlottie/` / `posters/`）：版权归原权利人所有。
+
+### 侵权删除
+
+若你认为本仓库任何内容侵犯了你的合法权益，请通过 [GitHub Issues](https://github.com/somoe-net/somoe-chat/issues) 或作者博客 <https://somoe.xyz> 联系并附上权利说明，核实后我们会第一时间删除对应内容。
+
+## License
+
+[MIT](./LICENSE)
