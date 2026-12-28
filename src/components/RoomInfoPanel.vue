@@ -540,7 +540,7 @@ watch(
       if (mediaThumbs.value.has(e.ev.event_id) || mediaFailed.value.has(e.ev.event_id)) continue
       const key = e.thumbMxc || e.mxc
       void matrix
-        .resolveImage(key, 320)
+        .resolveImage(key, 480)
         .then((url) => {
           mediaThumbs.value = new Map(mediaThumbs.value).set(e.ev.event_id, url)
         })
@@ -1493,21 +1493,21 @@ watch(
                 </div>
               </div>
               <!-- 图片/视频：完整显示（contain），点击开灯箱 -->
-              <div v-if="mediaShown.length > 0 && mediaTab !== 'file'" class="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+              <div v-if="mediaShown.length > 0 && mediaTab !== 'file'" class="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <button
                   v-for="entry in mediaShown"
                   :key="entry.ev.event_id"
                   type="button"
-                  class="group/m relative grid h-28 place-items-center overflow-hidden rounded-xl border border-line/50 bg-paper-dark/60 transition-colors hover:border-accent/50"
+                  class="group/m relative grid aspect-square w-full place-items-center overflow-hidden rounded-xl border border-line/50 bg-paper-dark/60 p-1 transition-colors hover:border-accent/50"
                   :title="entry.filename"
                   :aria-label="entry.filename"
                   @click="openMedia(entry)"
                 >
                   <img
-                    v-if="mediaThumbs.get(entry.thumbMxc)"
+                    v-if="mediaThumbs.get(entry.ev.event_id)"
                     :src="mediaThumbs.get(entry.ev.event_id)"
                     :alt="entry.filename"
-                    class="max-h-full max-w-full object-contain"
+                    class="h-full w-full object-contain"
                     loading="lazy"
                     draggable="false"
                   />
