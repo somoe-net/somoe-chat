@@ -946,37 +946,44 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
     >
       <!-- 桌面侧栏（宽度可拖拽调节，双击分割线复位） -->
       <aside
-        class="hidden shrink-0 flex-col border-r border-line/60 bg-paper-dark/40 md:flex"
+        class="hidden shrink-0 flex-col border-r border-line/60 bg-paper-dark/30 md:flex"
         :style="{ width: `${sidebarWidth}px` }"
       >
-        <!-- 顶栏操作 -->
-        <div class="flex items-center gap-1 px-4 pb-2 pt-4">
-              <img
-                :src="theme === 'dark' ? '/dark.webp' : '/light.webp'"
-                alt="SomoeChat"
+        <!-- 应用头部：LOGO（随亮暗切换）+ 名称 + 版本号 + 快捷操作 -->
+        <div class="flex shrink-0 items-center gap-3 px-5 pt-5 pb-4">
+          <img
+            :src="theme === 'dark' ? '/dark.webp' : '/light.webp'"
+            alt="SomoeChat"
             class="size-10 shrink-0 rounded-xl object-cover"
             decoding="async"
           />
-          <span class="select-none font-hand text-lg text-ink">Somoe<span class="text-accent">Chat</span><span class="ml-1 align-middle font-mono text-xs text-ink-soft">v{{ appVersion }}</span></span>
-          <button
-            type="button"
-            class="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-dark"
-            aria-label="新建聊天"
-            title="新建聊天 / 发起私聊 / 加入房间"
-            @click="showCreate = true"
-          >
-            <MessageSquarePlus class="size-5" />
-          </button>
-          <button
-            type="button"
-            class="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-dark"
-            aria-label="设置"
-            title="设置"
-            @click="showSettings = true"
-          >
-            <Settings class="size-5" />
-          </button>
-          <ThemeToggle class="bg-transparent" />
+          <div class="min-w-0 flex-1">
+            <p class="truncate select-none font-hand text-base leading-tight text-ink">
+              Somoe<span class="text-accent">Chat</span>
+            </p>
+            <p class="font-mono text-[10px] text-ink-soft">v{{ appVersion }}</p>
+          </div>
+          <div class="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              class="grid size-9 shrink-0 place-items-center rounded-full border border-line/70 text-ink transition-colors hover:border-accent/60 hover:text-accent"
+              aria-label="新建聊天"
+              title="新建聊天 / 发起私聊 / 加入房间"
+              @click="showCreate = true"
+            >
+              <MessageSquarePlus class="size-[18px]" />
+            </button>
+            <button
+              type="button"
+              class="grid size-9 shrink-0 place-items-center rounded-full border border-line/70 text-ink transition-colors hover:border-accent/60 hover:text-accent"
+              aria-label="设置"
+              title="设置"
+              @click="showSettings = true"
+            >
+              <Settings class="size-[18px]" />
+            </button>
+            <ThemeToggle compact class="border border-line/70" />
+          </div>
         </div>
 
         <!-- 房间列表 -->
@@ -987,10 +994,10 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
         />
 
         <!-- 我的资料脚：用户信息 + 退出登录 -->
-        <div class="flex items-center gap-1 border-t border-line/60 px-3 py-2.5">
+        <div class="flex shrink-0 items-center gap-1.5 border-t border-line/60 bg-paper-card/30 px-4 py-3">
           <button
             type="button"
-            class="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-1 py-1 text-left transition-colors hover:bg-paper-dark/50"
+            class="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-1 py-1 text-left transition-colors hover:bg-paper-dark/50"
             title="打开设置"
             @click="showSettings = true"
           >
@@ -1007,12 +1014,12 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
           </button>
           <button
             type="button"
-            class="grid size-9 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark hover:text-red-400"
+            class="grid size-9 shrink-0 place-items-center rounded-full border border-line/70 text-ink-soft transition-colors hover:border-red-400/60 hover:bg-red-400/10 hover:text-red-400"
             aria-label="退出登录"
             title="退出登录"
             @click="showLogoutConfirm = true"
           >
-            <LogOut class="size-4.5" />
+            <LogOut class="size-4" />
           </button>
         </div>
       </aside>
@@ -1045,30 +1052,35 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
           <aside
             class="absolute inset-y-0 left-0 flex w-72 min-w-0 flex-col border-r border-line/60 bg-paper-card/95 shadow-page"
           >
-            <div class="flex items-center gap-1 px-3 pb-2 pt-4">
+            <div class="flex shrink-0 items-center gap-3 px-4 pt-4 pb-3">
               <img
-            :src="theme === 'dark' ? '/dark.webp' : '/light.webp'"
+                :src="theme === 'dark' ? '/dark.webp' : '/light.webp'"
                 alt="SomoeChat"
                 class="size-10 shrink-0 rounded-xl object-cover"
                 decoding="async"
               />
-              <span class="select-none font-hand text-lg text-ink">Somoe<span class="text-accent">Chat</span><span class="ml-1 align-middle font-mono text-xs text-ink-soft">v{{ appVersion }}</span></span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate select-none font-hand text-base leading-tight text-ink">
+                  Somoe<span class="text-accent">Chat</span>
+                </p>
+                <p class="font-mono text-[10px] text-ink-soft">v{{ appVersion }}</p>
+              </div>
               <button
                 type="button"
-                class="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-dark"
+                class="grid size-9 shrink-0 place-items-center rounded-full border border-line/70 text-ink transition-colors hover:border-accent/60 hover:text-accent"
                 aria-label="新建聊天"
                 title="新建聊天"
                 @click="showCreate = true"
               >
-                <MessageSquarePlus class="size-5" />
+                <MessageSquarePlus class="size-[18px]" />
               </button>
               <button
                 type="button"
-                class="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-dark"
+                class="grid size-9 shrink-0 place-items-center rounded-full border border-line/70 text-ink transition-colors hover:border-accent/60 hover:text-accent"
                 aria-label="关闭房间列表"
                 @click="drawerOpen = false"
               >
-                <X class="size-5" />
+                <X class="size-[18px]" />
               </button>
             </div>
             <RoomList
@@ -1212,7 +1224,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
             <!-- 房间内搜索 -->
             <button
               type="button"
-              class="grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
+              class="grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft shadow-sm backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
               aria-label="房间内搜索"
               title="在这个房间里搜消息"
               @click="showRoomSearch = true"
@@ -1224,7 +1236,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
             <div class="relative shrink-0">
               <button
                 type="button"
-                class="grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
+                class="grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft shadow-sm backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
                 aria-label="跳到日期"
                 title="跳到某一天看看"
                 @click="toggleDateJump"
@@ -1270,7 +1282,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
             <!-- 一键静音当前房间 -->
             <button
               type="button"
-              class="grid size-10 shrink-0 place-items-center rounded-full border bg-paper-card/90 backdrop-blur-sm transition-colors hover:bg-paper-dark"
+              class="grid size-10 shrink-0 place-items-center rounded-full border bg-paper-card/90 shadow-sm backdrop-blur-sm transition-colors hover:bg-paper-dark"
               :class="
                 roomMuted
                   ? 'border-accent/70 text-accent'
@@ -1289,7 +1301,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
             <!-- 通知历史（桌面通知触发过的消息记录，本机 50 条） -->
             <button
               type="button"
-              class="grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
+              class="grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft shadow-sm backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
               aria-label="通知历史"
               title="通知历史（提醒过的消息）"
               @click="showNotifyHistory = true"
@@ -1300,7 +1312,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
             <!-- 提及收件箱（谁在 @ 我，角标为未读提及数） -->
             <button
               type="button"
-              class="relative grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
+              class="relative grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft shadow-sm backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
               aria-label="提及收件箱"
               title="谁在 @ 我"
               @click="showMentions = true"
@@ -1317,7 +1329,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
             <!-- 收藏夹 -->
             <button
               type="button"
-              class="relative grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
+              class="relative grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft shadow-sm backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
               aria-label="收藏夹"
               title="收藏的消息"
               @click="showBookmarks = true"
@@ -1333,7 +1345,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
 
             <button
               type="button"
-              class="grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
+              class="grid size-10 shrink-0 place-items-center rounded-full border border-line/70 bg-paper-card/90 text-ink-soft shadow-sm backdrop-blur-sm transition-colors hover:bg-paper-dark hover:text-ink"
               aria-label="房间信息"
               :title="room.roomType === 'm.space' ? '空间信息 / 子房间' : '房间信息 / 成员'"
               @click="showRoomInfo = true"
