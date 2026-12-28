@@ -38,6 +38,7 @@ import type { BookmarkEntry } from '../lib/matrix/client'
 import { matrix, messageBodyOf } from '../lib/matrix/client'
 import { chatConfig } from '../config/chat.config'
 import { useAppSettings } from '../composables/useAppSettings'
+import { useTheme } from '../composables/useTheme'
 import { useReminders } from '../composables/useReminders'
 import RoomList from '../components/RoomList.vue'
 import MessageList from '../components/MessageList.vue'
@@ -312,6 +313,7 @@ const myName = computed(() => matrix.displayName.value || matrix.me.value)
 
 /** 系统设置：无边距展示 */
 const { edgeToEdge, roomInfoStyle } = useAppSettings()
+const { theme } = useTheme()
 
 // ---------- 侧栏 / 聊天区分割线拖拽（宽度持久化） ----------
 
@@ -949,7 +951,13 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
       >
         <!-- 顶栏操作 -->
         <div class="flex items-center gap-1 px-4 pb-2 pt-4">
-              <span class="select-none font-hand text-lg text-ink">Somoe<span class="text-accent">Chat</span><span class="ml-1 align-middle font-mono text-xs text-ink-soft">v{{ appVersion }}</span></span>
+              <img
+                :src="theme === 'dark' ? '/dark.webp' : '/light.webp'"
+                alt="SomoeChat"
+            class="size-10 shrink-0 rounded-xl object-cover"
+            decoding="async"
+          />
+          <span class="select-none font-hand text-lg text-ink">Somoe<span class="text-accent">Chat</span><span class="ml-1 align-middle font-mono text-xs text-ink-soft">v{{ appVersion }}</span></span>
           <button
             type="button"
             class="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-dark"
@@ -1038,7 +1046,13 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
             class="absolute inset-y-0 left-0 flex w-72 min-w-0 flex-col border-r border-line/60 bg-paper-card/95 shadow-page"
           >
             <div class="flex items-center gap-1 px-3 pb-2 pt-4">
-          <span class="select-none font-hand text-lg text-ink">Somoe<span class="text-accent">Chat</span><span class="ml-1 align-middle font-mono text-xs text-ink-soft">v{{ appVersion }}</span></span>
+              <img
+            :src="theme === 'dark' ? '/dark.webp' : '/light.webp'"
+                alt="SomoeChat"
+                class="size-10 shrink-0 rounded-xl object-cover"
+                decoding="async"
+              />
+              <span class="select-none font-hand text-lg text-ink">Somoe<span class="text-accent">Chat</span><span class="ml-1 align-middle font-mono text-xs text-ink-soft">v{{ appVersion }}</span></span>
               <button
                 type="button"
                 class="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-dark"

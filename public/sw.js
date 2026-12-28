@@ -6,7 +6,7 @@
  *  - 其余请求：直接透传（API / 媒体走 chat.gbk.ink 跨域，不经过这里）
  * 发版后如需强制清理旧缓存，把 VERSION 改成新值即可。
  */
-const VERSION = 'v1'
+const VERSION = 'v3'
 const SHELL_CACHE = `somoe-chat-shell-${VERSION}`
 const ASSET_CACHE = `somoe-chat-assets-${VERSION}`
 const KNOWN_CACHES = [SHELL_CACHE, ASSET_CACHE]

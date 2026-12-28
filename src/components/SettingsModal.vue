@@ -84,7 +84,7 @@ const activeTab = computed(() => tabs.find((t) => t.key === tab.value) ?? tabs[0
 
 // ---------- 系统设置：外观 / 显示 ----------
 
-const { mode, nightDark, nightStart, nightEnd, amoled } = useTheme()
+const { theme, mode, nightDark, nightStart, nightEnd, amoled } = useTheme()
 const { edgeToEdge, fullscreen, setFullscreen, msgFontSize, chatWidth, uiScale, chatBackground, customChatBg, setCustomChatBg, clearCustomChatBg, compactMode, urlPreviews, lxShareRender, confirmLinks, enterToSend, messageActionsMode, privacyPreview, festiveEffects, accentChoice, accentEnabled, themeStyle, uiFont, uiWeight, roomInfoStyle, federatedStickersEnabled, edgeHighlight } =
   useAppSettings()
 
@@ -3346,11 +3346,23 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
 
         <!-- 关于 -->
         <section v-else class="flex flex-col gap-3 text-sm text-ink">
-          <p class="font-hand text-base text-ink">
-            {{ chatConfig.brandStart }}<span class="text-accent">{{ chatConfig.brandAccent }}</span>
-            <span class="ml-2 text-xs text-ink-soft">手账风 Matrix 聊天客户端</span>
-            <span class="ml-2 rounded-full border border-line/60 px-2 py-0.5 align-middle font-mono text-[10px] text-ink-soft">v{{ appVersion }}</span>
-          </p>
+          <div class="flex items-center gap-5 pt-4 pb-6">
+            <img
+              :src="theme === 'dark' ? '/dark.webp' : '/light.webp'"
+              alt="SomoeChat LOGO"
+              class="size-20 shrink-0 rounded-2xl border border-line object-cover shadow-page"
+              decoding="async"
+            />
+            <div class="min-w-0">
+              <p class="font-hand text-base text-ink">
+                {{ chatConfig.brandStart }}<span class="text-accent">{{ chatConfig.brandAccent }}</span>
+              </p>
+              <p class="mt-1 text-xs text-ink-soft">手账风 Matrix 聊天客户端</p>
+              <p class="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold text-accent">
+                v{{ appVersion }}
+              </p>
+            </div>
+          </div>
 
           <!-- 基本信息 -->
           <div class="flex flex-col gap-1 rounded-2xl border border-line/60 bg-paper/50 px-3.5 py-3 text-xs text-ink-soft">
