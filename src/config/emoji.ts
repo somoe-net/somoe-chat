@@ -1,6 +1,6 @@
 /** 表情面板数据：分类标签 + emoji 列表（Unicode 原生字符，零依赖） */
 export interface EmojiCategory {
-  /** 分类 id（packs.ts 包注册表的键，保持稳定） */
+  /** 分类 id（表情面板页签标识，保持稳定） */
   id: string
   label: string
   emojis: string[]
