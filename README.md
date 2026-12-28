@@ -56,19 +56,21 @@ No Matrix SDK required: the client layer (login / sync / rooms / media) is a pur
 ## Highlights
 
 - **Multiple login channels**: password login, SSO (OpenID Connect), QR-code login (MSC4108), guest access; open registration (invite code + email verification) with nickname / Matrix ID registration flows; the login page's server dropdown supports a federated-homeservers group (accounts from other servers can sign in directly)
-- **Messaging**: replies and threads, message editing and redaction, text-selection quoting, emoji reactions, @mentions, Markdown rendering with code syntax highlighting, spoiler text, GFM tables, polls, forwarding, bookmarks, message action menus (right-click / hover / long-press)
-- **Multimedia**: image / file / voice messages (waveform visualization), sticker packs, Lottie animations, image lightbox, link preview cards, text-to-speech
+- **Messaging**: replies and threads, message editing and redaction, text-selection quoting, emoji reactions, @mentions, Markdown rendering with code syntax highlighting, spoiler text, GFM tables, polls, forwarding, bookmarks, message action menus (right-click / hover / long-press), Ctrl/Cmd+Enter sending in both modes
+- **Multimedia**: image / file / voice messages (waveform visualization), sticker packs, image lightbox, link preview cards, text-to-speech
+- **Bring-your-own sticker packs**: no emoji/sticker pack data is bundled; import multiple images or a ZIP archive in Settings → Stickers to create local packs (stored in the browser's IndexedDB, shown as tabs in the emoji panel, sent as `m.sticker`), with rename / delete; also supports receiving federated room-shared sticker packs, cloud-synced “My Stickers”, and Unicode emoji categories
 - **LX share cards**: parsing for four share protocols (music / article / status / friend-link), with card and rich-text rendering modes, globally switchable
-- **Room management**: room QR-code invites, bulk invites, member panel, room notes and pinning, topics and notification settings, room statistics, room search
-- **Data journal**: chat history export (Markdown / self-contained HTML, with a stats grid, 24-hour activity distribution, and top-speaker board), session and device management
-- **Experience details**: light / dark / AMOLED themes with accent color palettes, UI scaling, chat width, app-lock PIN, notification history panel, festive effects, double-tap quick reactions, edge-to-edge mode
+- **Room info panel & routing**: menu-style room info panel (overview / profile / members / space / threads / media / scheduled / features / admin / share / stats / export / more), current room written into the URL, refresh and deep links restore the room
+- **Room management**: room QR-code invites, bulk invites, member panel, room notes and pinning, topics and notification settings, room statistics, room search, chat history export
+- **Data journal**: chat history export (Markdown / self-contained HTML, with a stats grid, 24-hour activity distribution, top-speaker board, optional media ZIP), session and device management
+- **Experience details**: journal / plain / christmas theme styles (light & dark), AMOLED, accent palettes, UI font (system / ZCOOL KuaiLe / Inter) and font weight, UI scaling, chat width, app-lock PIN, notification history panel, festive effects, double-tap quick reactions, edge-to-edge mode
 
 ## Tech Stack
 
 - Vue 3 + TypeScript + Vite
 - Tailwind CSS 4
-- Hand-rolled Matrix client layer (login / sync / rooms / media / E2EE reserved)
-- Lightweight dependencies: lottie-web, qrcode, jsqr, fflate, etc.
+- Hand-rolled Matrix client layer (login / sync / rooms / media; no E2EE)
+- Lightweight dependencies: qrcode, jsqr, fflate, etc.
 
 ## Documentation
 
@@ -98,11 +100,10 @@ The `dist/` produced by `pnpm build` is plain static files — host it with any 
 
 ## Asset Copyright & Disclaimer
 
-The **code** in this repository is open-sourced under the [MIT License](./LICENSE); the license does not cover assets — the built-in emoji / sticker / animation assets are copyrighted by their respective owners:
+The **code** in this repository is open-sourced under the [MIT License](./LICENSE); the license does not cover assets:
 
-- **QQ / WeChat-related emoji assets and data**: the QQ animations in `public/sticker_library/dotlottie/` and `posters/`, the emoji data in `src/config/qqface.ts` / `qqfaceNt.ts` / `wechatEmoji.ts`, and the data provided by the `qface` and `wechat-emojis` dependencies are copyrighted by Tencent, provided for personal study and research only, and must not be used commercially. The related features are disabled by default (the corresponding lines in `src/config/packs.ts` are commented out); whether to enable them is up to the user, who bears the resulting copyright responsibility.
-- **Character sticker packs** (M1 / M4 / Bai / Lan): copyrighted by the artists, for personal communication only.
-- **Lottie animation assets** (`dotlottie/` / `posters/`): copyrighted by their respective owners.
+- **Sticker / emoji content**: no QQ / WeChat / character sticker / Lottie pack data or assets are bundled; all sticker packs are imported by users into their own browser. Users are responsible for the copyright compliance of the images / ZIP archives they import and send.
+- **Fonts**: `public/font/Inter/` (SIL Open Font License, see `LICENSE.txt` in that directory) and `public/ZCOOLKuaiLe-Regular/` (ZCOOL KuaiLe, copyrighted by its respective owner).
 
 ### Takedown
 

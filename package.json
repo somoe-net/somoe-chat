@@ -1,7 +1,7 @@
 {
   "name": "somoe-chat",
   "private": true,
-  "version": "0.1.9",
+  "version": "0.2.0",
   "description": "手账风 Matrix 聊天客户端：Vue 3 + TypeScript，无 SDK 纯 fetch 实现 Client-Server API v3，对接 Tuwunel 等 Matrix 家庭服务器",
   "author": {
     "name": "QiuMonster",
