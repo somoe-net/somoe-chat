@@ -363,7 +363,7 @@ function onEsc(e: KeyboardEvent): void {
           ></textarea>
           <button
             type="button"
-            class="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent to-washi-pink text-white shadow-sticker transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+            class="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-white shadow-sticker transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
             aria-label="发送"
             title="发送（Enter）"
             :disabled="!draft.trim() || sending"

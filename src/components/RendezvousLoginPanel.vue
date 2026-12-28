@@ -229,7 +229,7 @@ void start()
       <button
         v-if="phase === 'expired' || phase === 'declined' || phase === 'error'"
         type="button"
-        class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
+        class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
         @click="start()"
       >
         <RefreshCw class="size-4" /> 刷新二维码

@@ -21,6 +21,7 @@ import {
   MailPlus,
   Monitor,
   Moon,
+  Palette,
   Pencil,
   Plus,
   QrCode,
@@ -37,8 +38,16 @@ import { MatrixApiError } from '../lib/matrix/api'
 import { matrix, type NotifySoundStyle } from '../lib/matrix/client'
 import { appAuthor, chatConfig } from '../config/chat.config'
 import { useTheme } from '../composables/useTheme'
-import { useAppSettings, type AccentChoice } from '../composables/useAppSettings'
+import { useAppSettings, MSG_FONT_MIN, MSG_FONT_MAX, type AccentChoice, type ThemeStyle, type UiFont, type UiWeight } from '../composables/useAppSettings'
 import { useAppLock } from '../composables/useAppLock'
+import {
+  importLocalStickerPack,
+  localStickerPacks,
+  LOCAL_PACK_MAX_IMAGES,
+  LOCAL_PACK_MAX_PACKS,
+  removeLocalStickerPack,
+  renameLocalStickerPack,
+} from '../lib/localStickerPacks'
 import { clock24h, setClock24h } from '../utils/format'
 import UserAvatar from './UserAvatar.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
@@ -48,34 +57,102 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-type Tab = 'profile' | 'system' | 'notifications' | 'security' | 'sessions' | 'about'
+type Tab = 'profile' | 'appearance' | 'system' | 'notifications' | 'security' | 'sessions' | 'about'
 
 const tab = ref<Tab>('profile')
 
-/** 左侧菜单定义：key + 标签 + 图标 */
+/** 左侧菜单定义：key + 标签 + 图标 + 分区说明（右栏标题下的辅助文字） */
 interface TabDef {
   key: Tab
   label: string
+  description: string
   icon: Component
 }
 
 const tabs: TabDef[] = [
-  { key: 'profile', label: '资料', icon: User },
-  { key: 'system', label: '系统', icon: Monitor },
-  { key: 'notifications', label: '通知', icon: Bell },
-  { key: 'security', label: '账号安全', icon: KeyRound },
-  { key: 'sessions', label: '会话', icon: ShieldCheck },
-  { key: 'about', label: '关于', icon: Server },
+  { key: 'profile', label: '资料', description: '昵称、头像与个人名片', icon: User },
+  { key: 'appearance', label: '外观', description: '主题风格、字体与聊天背景', icon: Palette },
+  { key: 'system', label: '系统', description: '显示、输入与通用偏好', icon: Monitor },
+  { key: 'notifications', label: '通知', description: '提醒方式与免打扰', icon: Bell },
+  { key: 'security', label: '账号安全', description: '应用锁与安全选项', icon: KeyRound },
+  { key: 'sessions', label: '会话', description: '登录设备与远端登出', icon: ShieldCheck },
+  { key: 'about', label: '关于', description: '版本信息与项目说明', icon: Server },
 ]
+
+/** 当前分区（右栏标题 + 说明） */
+const activeTab = computed(() => tabs.find((t) => t.key === tab.value) ?? tabs[0]!)
 
 // ---------- 系统设置：外观 / 显示 ----------
 
 const { mode, nightDark, nightStart, nightEnd, amoled } = useTheme()
-const { edgeToEdge, fullscreen, setFullscreen, msgFontSize, chatWidth, uiScale, chatBackground, customChatBg, setCustomChatBg, clearCustomChatBg, compactMode, urlPreviews, lxShareRender, confirmLinks, enterToSend, messageActionsMode, privacyPreview, festiveEffects, accentChoice } =
+const { edgeToEdge, fullscreen, setFullscreen, msgFontSize, chatWidth, uiScale, chatBackground, customChatBg, setCustomChatBg, clearCustomChatBg, compactMode, urlPreviews, lxShareRender, confirmLinks, enterToSend, messageActionsMode, privacyPreview, festiveEffects, accentChoice, accentEnabled, themeStyle, uiFont, uiWeight, roomInfoStyle, federatedStickersEnabled, edgeHighlight } =
   useAppSettings()
 
+// ---------- 表情包：用户导入（本机 IndexedDB，不内置任何表情包数据） ----------
+
+const stickerPackInput = ref<HTMLInputElement | null>(null)
+const stickerPackNameInput = ref('')
+const stickerPackBusy = ref(false)
+const stickerPackMsg = ref('')
+const stickerPackError = ref(false)
+
+const localStickerImageCount = computed(() =>
+  localStickerPacks.value.reduce((sum, p) => sum + p.images.length, 0),
+)
+
+async function onStickerPackPicked(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (files.length === 0 || stickerPackBusy.value) return
+  stickerPackBusy.value = true
+  stickerPackMsg.value = ''
+  stickerPackError.value = false
+  try {
+    const pack = await importLocalStickerPack(files, stickerPackNameInput.value)
+    stickerPackNameInput.value = ''
+    stickerPackMsg.value = `已导入「${pack.name}」（${pack.images.length} 张）`
+  } catch (err) {
+    stickerPackError.value = true
+    stickerPackMsg.value = err instanceof Error && err.message ? err.message : '导入失败，请重试'
+  } finally {
+    stickerPackBusy.value = false
+  }
+}
+
+async function onRenameStickerPack(id: string, e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement
+  const pack = localStickerPacks.value.find((p) => p.id === id)
+  stickerPackMsg.value = ''
+  stickerPackError.value = false
+  try {
+    await renameLocalStickerPack(id, input.value)
+    stickerPackMsg.value = '已重命名'
+  } catch (err) {
+    if (pack) input.value = pack.name
+    stickerPackError.value = true
+    stickerPackMsg.value = err instanceof Error && err.message ? err.message : '重命名失败'
+  }
+}
+
+async function onRemoveStickerPack(id: string): Promise<void> {
+  if (stickerPackBusy.value) return
+  stickerPackBusy.value = true
+  stickerPackMsg.value = ''
+  stickerPackError.value = false
+  try {
+    await removeLocalStickerPack(id)
+    stickerPackMsg.value = '已删除表情包'
+  } catch (err) {
+    stickerPackError.value = true
+    stickerPackMsg.value = err instanceof Error && err.message ? err.message : '删除失败，请重试'
+  } finally {
+    stickerPackBusy.value = false
+  }
+}
+
 /** 界面缩放档位（与 useAppSettings 的 UiScale 保持一致） */
-const uiScaleOptions = ['0.85', '0.95', '1', '1.1', '1.25'] as const
+const uiScaleOptions = ['0.8', '0.85', '0.95', '1', '1.05', '1.1', '1.25', '1.35'] as const
 
 /** 强调色色板（和纸色板替换全站 accent，亮暗各自适配；swatch 显示亮色值） */
 interface AccentSwatch {
@@ -93,6 +170,48 @@ const ACCENT_SWATCHES: AccentSwatch[] = [
   { key: 'ocean', label: '海空', color: '#4f9cf9' },
   { key: 'matcha', label: '抹茶', color: '#3fbf87' },
   { key: 'sunset', label: '落日', color: '#ff9345' },
+]
+
+/** 明暗模式（跟随 = 按设备偏好自动切换） */
+const themeModeOptions: Array<{ key: 'light' | 'dark' | 'system'; label: string; icon: Component }> = [
+  { key: 'light', label: '亮', icon: Sun },
+  { key: 'dark', label: '暗', icon: Moon },
+  { key: 'system', label: '跟随', icon: Monitor },
+]
+
+/** 主题风格选项（纯文字卡片：名称 + 一句配色说明，点选即时生效） */
+interface ThemeStyleOption {
+  key: ThemeStyle
+  label: string
+  hint: string
+}
+
+const themeStyleOptions: ThemeStyleOption[] = [
+  { key: 'journal', label: '手账', hint: '奶油纸 · 夜星' },
+  { key: 'plain', label: '纯色', hint: '纯白 · 纯黑' },
+  { key: 'christmas', label: '圣诞', hint: '暖纸 · 松夜' },
+]
+
+/** 界面字体选项（卡片按对应字体实时预览；鸿蒙字体不移植，中文回退系统字体） */
+interface UiFontOption {
+  key: UiFont
+  label: string
+  hint: string
+  className: string
+}
+
+const uiFontOptions: UiFontOption[] = [
+  { key: 'system', label: '系统默认', hint: '跟随设备', className: 'font-ui-system' },
+  { key: 'kuaile', label: '站酷快乐体', hint: '手写圆润', className: 'font-ui-kuaile' },
+  { key: 'inter', label: 'Inter', hint: '西文无衬线', className: 'font-ui-inter' },
+]
+
+/** 界面字重档位（body 继承，标题/按钮同步跟随） */
+const uiWeightOptions: Array<{ key: UiWeight; label: string }> = [
+  { key: '300', label: '细' },
+  { key: '400', label: '常规' },
+  { key: '500', label: '中粗' },
+  { key: '600', label: '加粗' },
 ]
 
 // ---------- 应用锁（PIN） ----------
@@ -1208,37 +1327,58 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
 
 <template>
   <div
-    class="fixed inset-0 z-40 grid place-items-center bg-black/40 p-4 backdrop-blur-[2px]"
+    class="fixed inset-0 z-40 grid place-items-center bg-black/40 p-3 backdrop-blur-[3px] sm:p-4"
     role="dialog"
     aria-label="设置"
     @click.self="emit('close')"
   >
     <div
-      class="rise-in relative flex h-[72%] aspect-[3/2] max-w-full flex-col overflow-hidden rounded-[1.75rem] border border-line/70 bg-paper-card shadow-page"
+      class="rise-in relative flex h-[min(680px,calc(100vh-1.5rem))] w-full max-w-[920px] flex-col overflow-hidden rounded-[1.5rem] border border-line/70 bg-paper-card shadow-page"
     >
-      <!-- 头部 -->
-      <header class="flex items-center gap-2 border-b border-line/60 px-5 py-4">
-        <h2 class="font-hand text-lg text-ink">设置小屋</h2>
+      <!-- 头部：手账题字 + 副标题（品牌/版本）+ 关闭 -->
+      <header class="flex shrink-0 items-center gap-2.5 border-b border-line/60 px-4 py-3 sm:px-5 sm:py-3.5">
+        <div
+          class="grid size-8 shrink-0 place-items-center rounded-xl bg-accent/15 font-hand text-sm font-semibold text-accent"
+          aria-hidden="true"
+        >
+          设
+        </div>
+        <div class="min-w-0">
+          <h2 class="font-hand text-base leading-tight text-ink">设置小屋</h2>
+          <p class="truncate text-[10px] text-ink-soft">
+            {{ chatConfig.brandStart }}<span class="font-medium text-accent">{{ chatConfig.brandAccent }}</span>
+            · 手账风 Matrix 聊天客户端 · v{{ appVersion }}
+          </p>
+        </div>
         <button
           type="button"
-          class="ml-auto grid size-9 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark"
+          class="ml-auto grid size-8 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark hover:text-ink"
           aria-label="关闭设置"
+          title="关闭设置"
           @click="emit('close')"
         >
-          <X class="size-5" />
+          <X class="size-4.5" />
         </button>
       </header>
 
-      <!-- 主体：左侧菜单 + 右侧切换面板 -->
-      <div class="flex min-h-0 flex-1">
-        <!-- 左侧菜单 -->
-        <nav class="flex w-36 shrink-0 flex-col gap-1 border-r border-line/60 p-3">
+      <!-- 主体：分区导航（桌面左侧栏 / 窄屏顶部横滑）+ 右侧分区面板 -->
+      <div class="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <!-- 分区导航 -->
+        <nav
+          class="scrollbar-none flex shrink-0 gap-1 overflow-x-auto border-b border-line/60 bg-paper/40 p-2 sm:w-[176px] sm:flex-col sm:overflow-y-auto sm:border-b-0 sm:border-r"
+          aria-label="设置分区"
+        >
           <button
             v-for="t in tabs"
             :key="t.key"
             type="button"
-            class="flex items-center gap-2 rounded-2xl px-3 py-2 text-left font-hand text-xs transition-colors"
-            :class="tab === t.key ? 'bg-accent/20 text-ink' : 'text-ink-soft hover:bg-paper-dark'"
+            class="flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left font-hand text-[12px] transition-colors"
+            :class="
+              tab === t.key
+                ? 'bg-accent/10 font-semibold text-accent'
+                : 'text-ink-soft hover:bg-paper-dark hover:text-ink'
+            "
+            :aria-current="tab === t.key"
             @click="switchTab(t.key)"
           >
             <component :is="t.icon" class="size-4 shrink-0" />
@@ -1246,9 +1386,16 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
           </button>
         </nav>
 
+        <!-- 右侧：分区标题（固定不滚）+ 滚动内容 -->
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div class="shrink-0 px-5 pb-2 pt-4 sm:px-6">
+            <h3 class="font-hand text-sm font-semibold text-ink">{{ activeTab.label }}</h3>
+            <p class="mt-0.5 text-[11px] text-ink-soft">{{ activeTab.description }}</p>
+          </div>
+
       <!-- form 包裹：把浏览器密码管理器的自动填充范围圈在表单内，
            避免其把保存的账号填进表单外的侧栏搜索框 -->
-      <form class="min-h-0 flex-1 overflow-y-auto p-5" @submit.prevent>
+      <form class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-6" @submit.prevent>
         <!-- 用户名锚点：密码管理器优先认领此字段，不再向外搜索 -->
         <input
           type="text"
@@ -1496,51 +1643,75 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
           </div>
         </section>
 
-        <!-- 系统：外观 / 显示 -->
-        <section v-else-if="tab === 'system'" class="flex flex-col gap-3.5">
-          <!-- 外观 -->
+        <!-- 外观：主题风格 / 强调色 / 界面字体 / 聊天背景 -->
+        <section v-else-if="tab === 'appearance'" class="flex flex-col gap-3.5">
+          <!-- 主题风格 -->
           <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
-            <p class="font-hand text-xs text-ink-soft">外观 · 亮色 / 暗色 / 跟随系统</p>
+            <p class="font-hand text-xs text-ink-soft">主题风格</p>
+            <p class="mt-1 text-[11px] leading-relaxed text-ink-soft/80">
+              整套界面配色：手账是奶油纸与夜星，纯色是纯白与纯黑一一对应，圣诞是暖纸与松绿夜色（亮暗双版）
+            </p>
             <div class="mt-2.5 grid grid-cols-3 gap-2">
               <button
+                v-for="opt in themeStyleOptions"
+                :key="opt.key"
                 type="button"
-                class="flex items-center justify-center gap-1.5 rounded-full border px-2 py-2 font-hand text-xs transition-colors"
+                class="rounded-xl border px-2.5 py-2 text-left transition-colors"
                 :class="
-                  mode === 'light'
-                    ? 'border-accent/60 bg-accent/15 text-ink'
-                    : 'border-line/70 text-ink-soft hover:bg-paper-dark'
+                  themeStyle === opt.key
+                    ? 'border-accent/60 bg-accent/10'
+                    : 'border-line/60 hover:border-accent/40'
                 "
-                @click="mode = 'light'"
+                :aria-pressed="themeStyle === opt.key"
+                @click="themeStyle = opt.key"
               >
-                <Sun class="size-4 shrink-0" />
-                亮色
+                <span class="block truncate font-hand text-[13px] text-ink">{{ opt.label }}</span>
+                <span class="mt-0.5 flex items-center justify-between gap-1 text-[10px] text-ink-soft">
+                  <span class="truncate">{{ opt.hint }}</span>
+                  <span v-if="themeStyle === opt.key" class="inline-flex items-center text-accent">
+                    <Check class="size-2.5" />
+                  </span>
+                </span>
               </button>
-              <button
-                type="button"
-                class="flex items-center justify-center gap-1.5 rounded-full border px-2 py-2 font-hand text-xs transition-colors"
-                :class="
-                  mode === 'dark'
-                    ? 'border-accent/60 bg-accent/15 text-ink'
-                    : 'border-line/70 text-ink-soft hover:bg-paper-dark'
-                "
-                @click="mode = 'dark'"
-              >
-                <Moon class="size-4 shrink-0" />
-                暗色
-              </button>
-              <button
-                type="button"
-                class="flex items-center justify-center gap-1.5 rounded-full border px-2 py-2 font-hand text-xs transition-colors"
-                :class="
-                  mode === 'system'
-                    ? 'border-accent/60 bg-accent/15 text-ink'
-                    : 'border-line/70 text-ink-soft hover:bg-paper-dark'
-                "
-                @click="mode = 'system'"
-              >
-                <Monitor class="size-4 shrink-0" />
-                跟随系统
-              </button>
+            </div>
+
+            <hr class="my-3 border-line/40" />
+
+            <!-- 边缘高光：光晕 / 阴影 / 背景光斑；默认关闭更透亮 -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs text-ink">边缘高光</p>
+                <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
+                  卡片光晕、投影与背景光斑；关闭后界面更透亮简洁（默认关闭）
+                </p>
+              </div>
+              <ToggleSwitch :on="edgeHighlight" @toggle="edgeHighlight = !edgeHighlight" />
+            </div>
+
+            <hr class="my-3 border-line/40" />
+
+            <!-- 亮色 / 暗色 / 跟随系统 -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs text-ink">亮色 / 暗色</p>
+                <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
+                  每种主题风格都配套亮暗两版，也可跟随系统自动切换
+                </p>
+              </div>
+              <div class="flex shrink-0 rounded-full bg-paper-dark/50 p-1">
+                <button
+                  v-for="opt in themeModeOptions"
+                  :key="opt.key"
+                  type="button"
+                  class="flex items-center gap-1 rounded-full px-2.5 py-1.5 font-hand text-[11px] transition-colors"
+                  :class="mode === opt.key ? 'bg-paper-card text-accent shadow-tape' : 'text-ink-soft hover:text-ink'"
+                  :aria-pressed="mode === opt.key"
+                  @click="mode = opt.key"
+                >
+                  <component :is="opt.icon" class="size-3.5" />
+                  {{ opt.label }}
+                </button>
+              </div>
             </div>
 
             <hr class="my-3 border-line/40" />
@@ -1550,7 +1721,7 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
               <div class="min-w-0">
                 <p class="text-xs text-ink">纯黑背景（AMOLED）</p>
                 <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
-                  暗色主题下把纸面换成纯黑系，OLED 屏幕更省电也更护眼；亮色主题不受影响
+                  暗色主题下把纸面换成纯黑系，OLED 屏幕更省电也更护眼；亮色下无效果
                 </p>
               </div>
               <ToggleSwitch :on="amoled" @toggle="amoled = !amoled" />
@@ -1563,7 +1734,7 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
               <div class="min-w-0">
                 <p class="text-xs text-ink">夜间自动暗色</p>
                 <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
-                  每天到点自动切暗色主题，时段外恢复上面的外观设置（跨午夜也能配）
+                  每天到点自动切暗色，时段外恢复上面的亮暗设置（跨午夜也能配）
                 </p>
               </div>
               <ToggleSwitch :on="nightDark" @toggle="nightDark = !nightDark" />
@@ -1590,9 +1761,215 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
             </div>
           </div>
 
+          <!-- 强调色（默认关闭：完全使用主题自身配色） -->
+          <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-hand text-xs text-ink-soft">强调色</p>
+                <p class="mt-1 text-[11px] leading-relaxed text-ink-soft/80">
+                  自定义全站强调色（自己气泡 / 按钮 / 未读徽标）；默认关闭，直接使用主题自身配色
+                </p>
+              </div>
+              <ToggleSwitch :on="accentEnabled" @toggle="accentEnabled = !accentEnabled" />
+            </div>
+            <div
+              class="mt-2.5 flex flex-wrap gap-2 transition-opacity"
+              :class="accentEnabled ? '' : 'pointer-events-none opacity-40'"
+            >
+              <button
+                v-for="s in ACCENT_SWATCHES"
+                :key="s.key"
+                type="button"
+                class="group flex flex-col items-center gap-1 rounded-xl px-1 py-1"
+                :aria-label="`强调色：${s.label}`"
+                :title="s.label"
+                @click="accentChoice = s.key"
+              >
+                <span
+                  class="grid size-9 place-items-center rounded-full border transition-transform group-hover:scale-110"
+                  :class="accentChoice === s.key ? 'border-ink/50 shadow-tape' : 'border-line/60'"
+                >
+                  <span
+                    class="grid size-5 place-items-center rounded-full"
+                    :style="{ backgroundColor: s.color }"
+                  >
+                    <Check v-if="accentChoice === s.key" class="size-3 text-white drop-shadow" />
+                  </span>
+                </span>
+                <span
+                  class="text-[10px]"
+                  :class="accentChoice === s.key ? 'text-ink' : 'text-ink-soft'"
+                >
+                  {{ s.label }}
+                </span>
+              </button>
+            </div>
+            <p v-if="!accentEnabled" class="mt-1.5 text-[10px] text-ink-soft/70">
+              已关闭：使用主题自带配色
+            </p>
+          </div>
+
+          <!-- 界面字体 -->
+          <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
+            <p class="font-hand text-xs text-ink-soft">界面字体</p>
+            <p class="mt-1 text-[11px] leading-relaxed text-ink-soft/80">
+              全站统一字体（正文、标题、按钮、输入框一起换）；Inter 只覆盖西文，中文自动回退系统字体
+            </p>
+            <div class="mt-2.5 grid grid-cols-3 gap-2">
+              <button
+                v-for="opt in uiFontOptions"
+                :key="opt.key"
+                type="button"
+                class="rounded-xl border px-2.5 py-2 text-left transition-colors"
+                :class="
+                  uiFont === opt.key
+                    ? 'border-accent/60 bg-accent/10'
+                    : 'border-line/60 hover:border-accent/40'
+                "
+                :aria-pressed="uiFont === opt.key"
+                @click="uiFont = opt.key"
+              >
+                <span class="block truncate text-[15px] text-ink" :class="opt.className">小屋 Aa</span>
+                <span class="mt-0.5 flex items-center justify-between gap-1 text-[10px] text-ink-soft">
+                  <span>{{ opt.label }}</span>
+                  <span v-if="uiFont === opt.key" class="inline-flex items-center gap-0.5 text-accent">
+                    <Check class="size-2.5" />
+                  </span>
+                  <span v-else class="truncate">{{ opt.hint }}</span>
+                </span>
+              </button>
+            </div>
+
+            <hr class="my-3 border-line/40" />
+
+            <!-- 界面字重 -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs text-ink">界面字重</p>
+                <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
+                  全站正文的粗细（标题与按钮同步跟随）
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-1 rounded-full border border-line/60 bg-paper-dark/50 p-0.5">
+                <button
+                  v-for="opt in uiWeightOptions"
+                  :key="opt.key"
+                  type="button"
+                  class="rounded-full px-2 py-1 font-hand text-xs transition-colors"
+                  :class="uiWeight === opt.key
+                    ? 'bg-accent text-white shadow-sticker'
+                    : 'text-ink-soft hover:text-accent'"
+                  :aria-pressed="uiWeight === opt.key"
+                  @click="uiWeight = opt.key"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 聊天背景 -->
+          <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
+            <p class="font-hand text-xs text-ink-soft">聊天背景</p>
+            <p class="mt-1 text-[11px] leading-relaxed text-ink-soft/80">
+              给消息区换一款纹理，方块即实际效果预览；也可以上传自己的背景图
+            </p>
+            <div class="mt-2.5 grid grid-cols-3 gap-2 sm:grid-cols-6">
+              <button
+                v-for="opt in bgOptions"
+                :key="opt.key"
+                type="button"
+                class="group flex flex-col items-center gap-1"
+                :aria-pressed="chatBackground === opt.key"
+                :title="opt.label"
+                @click="onBgPick(opt.key)"
+              >
+                <span
+                  class="block h-14 w-full overflow-hidden rounded-xl border-2 bg-cover bg-center transition-transform group-hover:scale-[1.03]"
+                  :class="chatBackground === opt.key ? 'border-accent/80 shadow-sticker' : 'border-line/50'"
+                  :data-chat-bg="opt.key"
+                  :style="
+                    opt.key === 'custom' && customChatBg
+                      ? { backgroundImage: `url(${customChatBg})` }
+                      : undefined
+                  "
+                >
+                  <span
+                    v-if="opt.key === 'custom' && !customChatBg"
+                    class="grid h-full w-full place-items-center text-ink-soft"
+                  >
+                    <Upload class="size-4" />
+                  </span>
+                </span>
+                <span
+                  class="font-hand text-[10px] leading-none"
+                  :class="chatBackground === opt.key ? 'text-accent' : 'text-ink-soft'"
+                >{{ opt.label }}</span>
+              </button>
+            </div>
+            <!-- 自定义背景：上传 / 更换 / 清除 -->
+            <div v-if="chatBackground === 'custom' || customChatBg" class="mt-2 flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                class="rounded-full border border-line/60 bg-paper/50 px-3 py-1 font-hand text-[11px] text-ink-soft transition-colors hover:border-accent/60 hover:text-accent"
+                @click="bgFileRef?.click()"
+              >
+                {{ customChatBg ? '更换图片' : '上传图片' }}
+              </button>
+              <button
+                v-if="customChatBg"
+                type="button"
+                class="rounded-full border border-line/60 bg-paper/50 px-3 py-1 font-hand text-[11px] text-ink-soft transition-colors hover:border-red-300 hover:text-red-400"
+                @click="clearCustomChatBg()"
+              >
+                清除
+              </button>
+            </div>
+            <p v-if="bgUploadMsg" class="mt-1 text-[11px] text-red-400">
+              {{ bgUploadMsg }}
+            </p>
+            <input
+              ref="bgFileRef"
+              type="file"
+              accept="image/*"
+              class="hidden"
+              @change="onBgFile"
+            />
+          </div>
+        </section>
+
+        <!-- 系统：显示与通用偏好 -->
+        <section v-else-if="tab === 'system'" class="flex flex-col gap-3.5">
           <!-- 显示 -->
           <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
-            <p class="font-hand text-xs text-ink-soft">显示</p>
+            <p class="font-hand text-xs text-ink-soft">显示与界面</p>
+
+            <!-- 房间信息展示方式 -->
+            <div class="mt-2.5 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs text-ink">房间信息展示</p>
+                <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
+                  点房间名打开信息时的样式：菜单信息面板（类似设置面板）或右侧抽屉
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-1 rounded-full border border-line/60 bg-paper-dark/50 p-0.5">
+                <button
+                  v-for="opt in ([{ key: 'panel', label: '信息面板' }, { key: 'drawer', label: '右侧抽屉' }] as const)"
+                  :key="opt.key"
+                  type="button"
+                  class="rounded-full px-2.5 py-1 font-hand text-xs transition-colors"
+                  :class="roomInfoStyle === opt.key
+                    ? 'bg-accent text-white shadow-sticker'
+                    : 'text-ink-soft hover:text-accent'"
+                  :aria-pressed="roomInfoStyle === opt.key"
+                  @click="roomInfoStyle = opt.key"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+            </div>
+
+            <hr class="my-3 border-line/40" />
 
             <!-- 全屏展示 -->
             <div class="mt-2.5 flex items-center justify-between gap-3">
@@ -1607,28 +1984,46 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
 
             <hr class="my-3 border-line/40" />
 
-            <!-- 消息字号 -->
+            <!-- 消息字号：滑块 + 加减按钮，实时生效（12–22px） -->
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <p class="text-xs text-ink">消息字号</p>
                 <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
-                  调整消息正文的文字大小（列表与界面不受影响）
+                  拖滑块或点 A− / A+ 实时调节消息正文（{{ MSG_FONT_MIN }}–{{ MSG_FONT_MAX }}px）
                 </p>
               </div>
-              <div class="flex shrink-0 items-center gap-1 rounded-full border border-line/60 bg-paper-dark/50 p-0.5">
+              <div class="flex shrink-0 items-center gap-1.5">
                 <button
-                  v-for="opt in (['s', 'm', 'l'] as const)"
-                  :key="opt"
                   type="button"
-                  class="rounded-full px-2.5 py-1 font-hand text-xs transition-colors"
-                  :class="msgFontSize === opt
-                    ? 'bg-accent text-white shadow-sticker'
-                    : 'text-ink-soft hover:text-accent'"
-                  :aria-pressed="msgFontSize === opt"
-                  @click="msgFontSize = opt"
+                  class="grid size-6 place-items-center rounded-full border border-line/60 bg-paper-card font-hand text-[11px] text-ink-soft transition-colors hover:text-accent disabled:opacity-40"
+                  :disabled="msgFontSize <= MSG_FONT_MIN"
+                  aria-label="减小消息字号"
+                  @click="msgFontSize = Math.max(MSG_FONT_MIN, msgFontSize - 1)"
                 >
-                  {{ opt === 's' ? '小' : opt === 'm' ? '中' : '大' }}
+                  A−
                 </button>
+                <input
+                  v-model.number="msgFontSize"
+                  type="range"
+                  :min="MSG_FONT_MIN"
+                  :max="MSG_FONT_MAX"
+                  step="1"
+                  class="w-24 sm:w-28"
+                  style="accent-color: var(--color-accent)"
+                  aria-label="消息字号"
+                />
+                <button
+                  type="button"
+                  class="grid size-6 place-items-center rounded-full border border-line/60 bg-paper-card font-hand text-[11px] text-ink-soft transition-colors hover:text-accent disabled:opacity-40"
+                  :disabled="msgFontSize >= MSG_FONT_MAX"
+                  aria-label="增大消息字号"
+                  @click="msgFontSize = Math.min(MSG_FONT_MAX, msgFontSize + 1)"
+                >
+                  A+
+                </button>
+                <span class="w-9 text-right font-hand text-xs tabular-nums text-ink-soft">
+                  {{ msgFontSize }}px
+                </span>
               </div>
             </div>
 
@@ -1693,83 +2088,11 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
               <div class="min-w-0">
                 <p class="text-xs text-ink">节日氛围特效</p>
                 <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
-                  圣诞飘雪、跨年彩带、情人节花瓣（应景时自动出现）
+                  圣诞飘雪、跨年彩带、情人节花瓣（开启后应景时自动出现）
                 </p>
               </div>
               <ToggleSwitch :on="festiveEffects" @toggle="festiveEffects = !festiveEffects" />
             </div>
-
-            <hr class="my-3 border-line/40" />
-
-            <!-- 聊天背景 -->
-            <div class="flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <p class="text-xs text-ink">聊天背景</p>
-                <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
-                  给消息区换一款和纸纹理，或上传自己的背景图
-                </p>
-              </div>
-              <div class="flex shrink-0 flex-wrap justify-end gap-1.5">
-                <button
-                  v-for="opt in bgOptions"
-                  :key="opt.key"
-                  type="button"
-                  class="rounded-xl border p-0.5 transition-transform hover:scale-105"
-                  :class="
-                    chatBackground === opt.key
-                      ? 'border-accent/70 shadow-sticker'
-                      : 'border-line/60'
-                  "
-                  :aria-pressed="chatBackground === opt.key"
-                  :title="opt.label"
-                  @click="onBgPick(opt.key)"
-                >
-                  <span
-                    class="block size-8 rounded-lg border border-line/40 bg-cover bg-center"
-                    :data-chat-bg="opt.key"
-                    :style="
-                      opt.key === 'custom' && customChatBg
-                        ? { backgroundImage: `url(${customChatBg})` }
-                        : undefined
-                    "
-                  />
-                  <span class="mt-0.5 block text-center font-hand text-[9px] leading-none text-ink-soft">
-                    {{ opt.label }}
-                  </span>
-                </button>
-              </div>
-            </div>
-            <!-- 自定义背景：上传 / 更换 / 清除 -->
-            <div
-              v-if="chatBackground === 'custom' || customChatBg"
-              class="mt-1.5 flex flex-wrap items-center justify-end gap-1.5"
-            >
-              <button
-                type="button"
-                class="rounded-full border border-line/60 bg-paper/50 px-3 py-1 font-hand text-[11px] text-ink-soft transition-colors hover:border-accent/60 hover:text-accent"
-                @click="bgFileRef?.click()"
-              >
-                {{ customChatBg ? '更换图片' : '上传图片' }}
-              </button>
-              <button
-                v-if="customChatBg"
-                type="button"
-                class="rounded-full border border-line/60 bg-paper/50 px-3 py-1 font-hand text-[11px] text-ink-soft transition-colors hover:border-red-300 hover:text-red-400"
-                @click="clearCustomChatBg()"
-              >
-                清除
-              </button>
-            </div>
-            <p v-if="bgUploadMsg" class="mt-1 text-right text-[11px] text-red-400">
-              {{ bgUploadMsg }}
-            </p>
-            <input
-              ref="bgFileRef"
-              type="file"
-              accept="image/*"
-              class="hidden"
-              @change="onBgFile"
-            />
 
             <hr class="my-3 border-line/40" />
 
@@ -1811,6 +2134,12 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
             </div>
 
             <hr class="my-3 border-line/40" />
+
+          </div>
+
+          <!-- 隐私与链接 -->
+          <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
+            <p class="font-hand text-xs text-ink-soft">隐私与链接</p>
 
             <!-- 链接预览卡开关 -->
             <div class="flex items-center justify-between gap-3">
@@ -1870,13 +2199,17 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
               <div class="min-w-0">
                 <p class="text-xs text-ink">Enter 发送消息</p>
                 <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
-                  开：Enter 发送、Shift+Enter 换行；关：Enter 换行、Ctrl/Cmd+Enter 发送（适合长文）
+                  开：Enter 或 Ctrl/Cmd+Enter 发送、Shift+Enter 换行；关：Enter 换行、Ctrl/Cmd+Enter 发送（适合长文）
                 </p>
               </div>
               <ToggleSwitch :on="enterToSend" @toggle="enterToSend = !enterToSend" />
             </div>
 
-            <hr class="my-3 border-line/40" />
+          </div>
+
+          <!-- 消息与输入 -->
+          <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
+            <p class="font-hand text-xs text-ink-soft">消息与输入</p>
 
             <!-- 消息操作触发方式 -->
             <div class="flex items-center justify-between gap-3">
@@ -1903,43 +2236,109 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
               </div>
             </div>
 
-            <hr class="my-3 border-line/40" />
+          </div>
 
-            <!-- 强调色：和纸色板 -->
-            <div>
-              <p class="text-xs text-ink">强调色</p>
-              <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
-                点缀全站的高亮色（自己气泡 / 按钮 / 未读徽标），亮暗主题各自适配
-              </p>
-              <div class="mt-2 flex flex-wrap gap-2">
+          <!-- 表情包 -->
+          <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
+            <p class="font-hand text-xs text-ink-soft">表情包</p>
+            <p class="mt-1 text-[11px] leading-relaxed text-ink-soft/80">
+              不再内置任何表情包数据，由你自己导入使用：支持多选图片或一个 ZIP 压缩包，按包分组显示在输入框表情面板（仅存本机浏览器）
+            </p>
+
+            <!-- 导入表情包 -->
+            <div class="mt-2.5 flex flex-col gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  v-model="stickerPackNameInput"
+                  type="text"
+                  maxlength="40"
+                  class="min-w-0 flex-1 rounded-xl border border-line/70 bg-paper-card px-3 py-1.5 text-xs text-ink outline-none transition-colors focus:border-accent/60"
+                  placeholder="表情包名称（可选，留空取 ZIP 名）"
+                  aria-label="表情包名称"
+                />
                 <button
-                  v-for="s in ACCENT_SWATCHES"
-                  :key="s.key"
                   type="button"
-                  class="group flex flex-col items-center gap-1 rounded-xl px-1 py-1"
-                  :aria-label="`强调色：${s.label}`"
-                  :title="s.label"
-                  @click="accentChoice = s.key"
+                  class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 font-hand text-xs text-white transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-wait disabled:opacity-60"
+                  :disabled="stickerPackBusy"
+                  @click="stickerPackInput?.click()"
                 >
-                  <span
-                    class="grid size-9 place-items-center rounded-full border transition-transform group-hover:scale-110"
-                    :class="accentChoice === s.key ? 'border-ink/50 shadow-tape' : 'border-line/60'"
-                  >
-                    <span class="size-5 rounded-full" :style="{ backgroundColor: s.color }"></span>
-                  </span>
-                  <span
-                    class="text-[10px]"
-                    :class="accentChoice === s.key ? 'text-ink' : 'text-ink-soft'"
-                  >
-                    {{ s.label }}
-                  </span>
+                  <LoaderCircle v-if="stickerPackBusy" class="size-3 animate-spin" />
+                  <Upload v-else class="size-3" />
+                  导入表情包
                 </button>
+                <input
+                  ref="stickerPackInput"
+                  type="file"
+                  accept="image/*,.zip,application/zip"
+                  multiple
+                  class="hidden"
+                  aria-label="选择表情包图片或 ZIP"
+                  @change="onStickerPackPicked"
+                />
               </div>
+              <p class="text-[10px] leading-relaxed text-ink-soft/70">
+                最多 {{ LOCAL_PACK_MAX_PACKS }} 个包 · 每包最多 {{ LOCAL_PACK_MAX_IMAGES }} 张 · 单张 ≤ 10MB
+              </p>
+              <p v-if="stickerPackMsg" class="text-[11px]" :class="stickerPackError ? 'text-red-400' : 'text-emerald-600'">
+                {{ stickerPackMsg }}
+              </p>
+            </div>
+
+            <!-- 已导入表情包列表 -->
+            <div class="mt-2.5">
+              <p class="text-xs text-ink">
+                已导入表情包
+                <span class="ml-1 font-hand text-[11px] text-ink-soft">
+                  {{ localStickerPacks.length }} 包 · {{ localStickerImageCount }} 张
+                </span>
+              </p>
+              <ul v-if="localStickerPacks.length > 0" class="mt-1.5 flex flex-col gap-1.5">
+                <li
+                  v-for="pack in localStickerPacks"
+                  :key="pack.id"
+                  class="flex items-center gap-2 rounded-xl border border-line/50 bg-paper-card px-2.5 py-1.5"
+                >
+                  <input
+                    class="min-w-0 flex-1 rounded-lg bg-transparent px-1 py-0.5 text-xs text-ink outline-none focus:bg-paper-dark/50"
+                    type="text"
+                    maxlength="40"
+                    :value="pack.name"
+                    :aria-label="`重命名表情包 ${pack.name}`"
+                    @change="onRenameStickerPack(pack.id, $event)"
+                  />
+                  <span class="shrink-0 text-[11px] text-ink-soft">{{ pack.images.length }} 张</span>
+                  <button
+                    type="button"
+                    class="grid size-6 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-red-400/10 hover:text-red-400 disabled:cursor-wait disabled:opacity-50"
+                    :aria-label="`删除表情包 ${pack.name}`"
+                    title="删除表情包"
+                    :disabled="stickerPackBusy"
+                    @click="onRemoveStickerPack(pack.id)"
+                  >
+                    <X class="size-3.5" />
+                  </button>
+                </li>
+              </ul>
+              <p v-else class="mt-1.5 text-xs text-ink-soft">
+                还没有导入表情包，点上方「导入表情包」选图片或 ZIP
+              </p>
             </div>
 
             <hr class="my-3 border-line/40" />
 
-            <!-- 应用锁：PIN 解锁 -->
+            <!-- 联邦共享表情包 -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs text-ink">联邦表情包</p>
+                <p class="mt-0.5 text-[11px] leading-relaxed text-ink-soft">
+                  使用房间成员共享的表情包（m.room.image_pack 等联邦事件）；关闭后面板不再显示联邦表情页签
+                </p>
+              </div>
+              <ToggleSwitch :on="federatedStickersEnabled" @toggle="federatedStickersEnabled = !federatedStickersEnabled" />
+            </div>
+          </div>
+
+          <!-- 应用锁：PIN 解锁 -->
             <div class="rounded-2xl border border-line/60 bg-paper/50 p-3.5">
               <p class="font-hand text-xs text-ink-soft">应用锁</p>
               <p class="mt-1 text-[11px] leading-relaxed text-ink-soft">
@@ -2143,7 +2542,6 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
                 {{ importMsg }}
               </p>
             </div>
-          </div>
         </section>
 
         <!-- 通知偏好 -->
@@ -3135,6 +3533,7 @@ const homeserver = matrix.session.value?.homeserver ?? chatConfig.defaultHomeser
           </p>
           </section>
       </form>
+        </div>
       </div>
     </div>
 

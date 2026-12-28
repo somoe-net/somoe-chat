@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Check,
   ChevronDown,
@@ -27,6 +27,17 @@ import ThemeToggle from '../components/ThemeToggle.vue'
 import RendezvousLoginPanel from '../components/RendezvousLoginPanel.vue'
 
 const router = useRouter()
+const route = useRoute()
+
+/** 登录成功后的去向：优先回跳路由守卫记录的深链接（仅接受站内路径，防开放重定向） */
+function goChat(): void {
+  const target = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  if (target.startsWith('/') && !target.startsWith('//')) {
+    void router.replace(target)
+  } else {
+    void router.replace({ name: 'chat' })
+  }
+}
 
 const mode = ref<'login' | 'register' | 'forgot' | 'qr'>('login')
 const homeserver = ref(chatConfig.defaultHomeserver)
@@ -313,7 +324,7 @@ async function copyRegUserId(): Promise<void> {
 
 function enterChatAfterRegister(): void {
   regSuccess.value = null
-  router.push({ name: 'chat' })
+  goChat()
 }
 
 /** 拼接注册后的完整昵称：「昵称 后缀」（后缀为空 = 只用昵称） */
@@ -380,7 +391,7 @@ async function pickupSsoLogin(): Promise<void> {
   error.value = ''
   try {
     await matrix.loginWithToken(hs, loginToken)
-    router.push({ name: 'chat' })
+    goChat()
   } catch (e) {
     error.value =
       e instanceof MatrixApiError
@@ -535,7 +546,7 @@ async function submit(): Promise<void> {
       regSuccess.value = { userId: matrix.me.value, displayName }
       return
     }
-    router.push({ name: 'chat' })
+    goChat()
   } catch (e) {
     error.value =
       e instanceof MatrixApiError
@@ -554,7 +565,7 @@ function switchMode(next: 'login' | 'register'): void {
 
 /** 扫码登录完成：直接进小屋 */
 function onQrDone(): void {
-  router.push({ name: 'chat' })
+  goChat()
 }
 </script>
 
@@ -866,7 +877,7 @@ function onQrDone(): void {
           <button
             type="submit"
             :disabled="busy"
-            class="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-3 font-hand text-base text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+            class="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-hand text-base text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <LoaderCircle v-if="busy" class="size-4 animate-spin" />
             <LogIn v-else class="size-4" />
@@ -995,7 +1006,7 @@ function onQrDone(): void {
               <button
                 v-if="forgotStage === 'email'"
                 type="button"
-                class="inline-flex flex-[2] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                class="inline-flex flex-[2] items-center justify-center gap-2 rounded-full bg-accent px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                 :disabled="forgotBusy"
                 @click="sendResetEmail()"
               >
@@ -1006,7 +1017,7 @@ function onQrDone(): void {
               <button
                 v-else-if="forgotStage === 'reset'"
                 type="button"
-                class="inline-flex flex-[2] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                class="inline-flex flex-[2] items-center justify-center gap-2 rounded-full bg-accent px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                 :disabled="forgotBusy"
                 @click="confirmReset()"
               >
@@ -1075,7 +1086,7 @@ function onQrDone(): void {
             </div>
             <a
               :href="`mailto:${chatConfig.registerContactEmail}?subject=${encodeURIComponent('申请 somoe-chat 注册邀请码')}`"
-              class="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-accent to-washi-pink px-4 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
+              class="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
             >
               <Mail class="size-4" />
               打开邮件应用写信
@@ -1097,7 +1108,7 @@ function onQrDone(): void {
         >
           <div class="w-full max-w-sm rounded-3xl border border-line/70 bg-paper-card p-6 shadow-page">
             <div class="mb-1 text-center">
-              <div class="mx-auto grid size-14 place-items-center rounded-full bg-gradient-to-r from-accent to-washi-pink text-white shadow-sticker">
+              <div class="mx-auto grid size-14 place-items-center rounded-full bg-accent text-white shadow-sticker">
                 <Check class="size-7" />
               </div>
               <h2 class="mt-3 font-hand text-lg text-ink">注册成功！</h2>
@@ -1129,7 +1140,7 @@ function onQrDone(): void {
             </div>
             <button
               type="button"
-              class="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
+              class="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-accent px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
               @click="enterChatAfterRegister()"
             >
               <LogIn class="size-4" />

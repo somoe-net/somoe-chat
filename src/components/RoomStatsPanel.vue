@@ -12,7 +12,7 @@ import { isRecord, readString } from '../lib/matrix/types'
 import { isSystemEvent, matrix } from '../lib/matrix/client'
 import UserAvatar from './UserAvatar.vue'
 
-const props = defineProps<{ room: ChatRoom }>()
+const props = defineProps<{ room: ChatRoom; inline?: boolean }>()
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
@@ -246,13 +246,15 @@ const overview = computed(() => [
 
 <template>
   <div
-    class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-[2px]"
-    role="dialog"
+    :class="inline ? 'flex h-full min-h-0 w-full flex-col' : 'fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-[2px]'"
+    :role="inline ? undefined : 'dialog'"
     aria-label="聊天统计"
-    @click.self="emit('close')"
+    @click.self="!inline && emit('close')"
   >
     <div
-      class="rise-in relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-[1.5rem] border border-line/70 bg-paper-card p-4 shadow-page"
+      :class="inline
+        ? 'flex h-full w-full flex-col overflow-hidden p-4'
+        : 'rise-in relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-[1.5rem] border border-line/70 bg-paper-card p-4 shadow-page'"
     >
       <!-- 标题行 -->
       <div class="mb-3 flex items-center gap-2">
@@ -261,6 +263,7 @@ const overview = computed(() => [
         </span>
         <p class="flex-1 font-hand text-base text-ink">数据手账</p>
         <button
+          v-if="!inline"
           type="button"
           class="grid size-7 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark hover:text-ink"
           aria-label="关闭"

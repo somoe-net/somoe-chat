@@ -38,14 +38,11 @@ import {
   threadRootIdOf,
 } from '../lib/matrix/client'
 import { sanitizeMatrixHtml, renderMentionPills } from '../lib/safeHtml'
-import { dotLottieNameOf, lottieNameOf } from '../config/lottie'
 import { EMOJI_CATEGORIES } from '../config/emoji'
-import { isBigSticker, stickerIdOf, stickerUrl } from '../config/stickers'
-  import { formatBytes, formatClock, linkify, replyFallbackSnippet, stripRelayPrefix, stripReplyFallback } from '../utils/format'
+import { formatBytes, formatClock, linkify, replyFallbackSnippet, stripRelayPrefix, stripReplyFallback } from '../utils/format'
 import type { RelayIdentity, TextSegment } from '../utils/format'
   import { parseLxArticleShare, parseLxFriendShare, parseLxMusicShare, parseLxMusicShareJson, parseLxDynamicShare } from '../utils/lxshare'
 import { highlightCodeBlocks } from '../utils/highlight'
-import LottieFace from './LottieFace.vue'
 import UserAvatar from './UserAvatar.vue'
 import PollCard from './PollCard.vue'
 import LxMusicCard from './LxMusicCard.vue'
@@ -54,7 +51,7 @@ import LxDynamicCard from './LxDynamicCard.vue'
 import LxFriendCard from './LxFriendCard.vue'
 import { useAppSettings } from '../composables/useAppSettings'
 import { useReminders } from '../composables/useReminders'
-import { copyBlobAsFile, copyBlobPromiseAsPng, copyUrlAsPng } from '../utils/mediaClipboard'
+import { copyBlobAsFile, copyBlobPromiseAsPng } from '../utils/mediaClipboard'
 
 const props = defineProps<{
   room: ChatRoom
@@ -518,29 +515,6 @@ const message = computed<MessageBody | null>(() => {
   }
 })
 
-/** 动态表情：整条消息 body 为 `[lottie:名称]` 或 `[dl:名称]` 标记时按 Lottie 动画渲染
- *  （历史 `[dl:]` 兼容；渲染统一走 dotlottie 优先管线） */
-const lottieName = computed(() => {
-  const msg = message.value
-  if (!msg || msg.safeHtml) return null
-  return lottieNameOf(msg.body) ?? dotLottieNameOf(msg.body)
-})
-
-/** 静态贴纸：整条消息 body 为 `[sticker:id]` 标记时按图片渲染（游客同样可看） */
-const stickerId = computed(() => {
-  const msg = message.value
-  if (!msg || msg.safeHtml) return null
-  return stickerIdOf(msg.body)
-})
-
-const stickerSrc = computed(() => {
-  const id = stickerId.value
-  return id ? stickerUrl(id) : null
-})
-
-/** 贴纸事件是否带 mxc 媒体（有则点开大图灯箱；无媒体的标记消息保持纯展示） */
-const stickerMxc = computed(() => readString(props.ev.content['url']))
-
 // ---------- LX 分享卡片（[LX:音乐分享] → 播放卡；[LX:文章分享] → 文章卡） ----------
 
 const lxMusic = computed(() => {
@@ -597,7 +571,6 @@ const previewUrl = computed<string | null>(() => {
   const msg = message.value
   if (!msg || msg.safeHtml) return null
   if (msg.kind !== 'text' && msg.kind !== 'notice' && msg.kind !== 'emote') return null
-  if (lottieName.value || stickerSrc.value) return null
   if (lxMusic.value || lxArticle.value || lxDynamic.value || lxFriend.value) return null
   if (msg.relay) return null
   const m = /(https?:\/\/[^\s<>"]+)/i.exec(msg.body)
@@ -1250,10 +1223,10 @@ onBeforeUnmount(() => {
   window.removeEventListener('click', closeEditHistory)
 })
 
-/** 气泡外观：自己的一律贴纸渐变，别人的是纸片卡片；own-bubble 类供 pill/剧透等内部元素配色作用域 */
+/** 气泡外观：自己的一律纯色贴纸气泡，别人的是纸片卡片；own-bubble 类供 pill/剧透等内部元素配色作用域 */
 const bubbleClass = computed(() =>
   isOwn.value
-    ? 'own-bubble text-white shadow-sticker'
+    ? 'own-bubble shadow-sticker'
     : 'border border-line/60 bg-paper-card text-ink shadow-tape',
 )
 
@@ -1298,7 +1271,7 @@ const textExpanded = ref(false)
 /** 折叠态容器类：限高 + 渐隐到气泡底色 */
 const foldClass = computed(() => (textFoldable.value && !textExpanded.value ? 'max-h-60 overflow-hidden' : ''))
 
-/** 折叠态底部渐隐遮罩类（自己的气泡渐变到 own-bubble 渐变近似色，别人的渐变到纸卡色） */
+/** 折叠态底部渐隐遮罩类（自己的气泡渐隐到气泡底色，别人的渐隐到纸卡色） */
 const foldFadeClass = computed(() =>
   isOwn.value ? 'from-(--own-bubble-fade) to-transparent' : 'from-paper-card to-transparent',
 )
@@ -1430,7 +1403,6 @@ function flashCopied(label: string): void {
 /** 复制按钮文案 */
 const copyTitle = computed(() => {
   if (copied.value) return copiedLabel.value
-  if (stickerSrc.value && message.value?.kind !== 'image') return '复制贴纸（位图，可直接粘贴）'
   const kind = message.value?.kind
   if (kind === 'image') return '复制图片（位图，可直接粘贴）'
   if (kind === 'video' || kind === 'audio' || kind === 'file') return '复制文件'
@@ -1451,11 +1423,6 @@ async function mediaBlobByMxc(mxc: string): Promise<Blob | null> {
 async function copyMessage(): Promise<void> {
   const msg = message.value
   if (!msg) return
-  // 静态标记贴纸（[sticker:id]，无媒体）：复制贴纸图片本体而非 [sticker:id] 文本
-  if (stickerSrc.value && msg.kind !== 'image') {
-    if (await copyUrlAsPng(stickerSrc.value)) flashCopied('已复制贴纸，可直接粘贴')
-    return
-  }
   if (msg.kind === 'image') {
     if (!msg.mxc) return
     // ClipboardItem 传 Promise 在点击手势内先占位：慢速原图下载不耗尽用户激活，照样能写入
@@ -1954,40 +1921,6 @@ onBeforeUnmount(() => {
             </template>
           </div>
 
-          <!-- 动态表情：[lottie:名称] / [dl:名称] 标记消息 → Lottie 动画渲染（统一管线） -->
-          <div v-else-if="lottieName" class="py-0.5">
-            <LottieFace :name="lottieName" :size="96" />
-          </div>
-
-          <!-- 静态贴纸：[sticker:id] 标记消息 → 图片渲染（带媒体时可点开大图；大图分类按近图片尺寸展示） -->
-          <div v-else-if="stickerSrc" class="py-0.5">
-            <button
-              v-if="stickerMxc"
-              type="button"
-              class="block cursor-zoom-in"
-              aria-label="查看大图"
-              @click="emit('view', ev)"
-            >
-              <img
-                :src="stickerSrc"
-                alt="贴纸"
-                :class="stickerId && isBigSticker(stickerId) ? 'max-h-64 max-w-64' : 'max-h-32 max-w-32'"
-                class="rounded-xl object-contain"
-                loading="lazy"
-                draggable="false"
-              />
-            </button>
-            <img
-              v-else
-              :src="stickerSrc"
-              alt="贴纸"
-              :class="stickerId && isBigSticker(stickerId) ? 'max-h-64 max-w-64' : 'max-h-32 max-w-32'"
-              class="rounded-xl object-contain"
-              loading="lazy"
-              draggable="false"
-            />
-          </div>
-
           <!-- LX 音乐分享：卡片模式或无 formatted_body 时 → 音乐播放卡片 -->
           <div v-else-if="lxMusic" class="py-0.5">
             <LxMusicCard :share="lxMusic" :own="isOwn" />
@@ -2142,7 +2075,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <!-- 未知类型兜底（投票卡走 PollCard 分支，不进这条链） -->
+          <!-- 未知类型兜底（投票卡不进这条链） -->
           <p v-else-if="!isPollStart" class="text-sm italic opacity-70">（暂不支持的消息类型）</p>
 
           <!-- 外链确认条（confirmLinks 开启时点链接弹出，展示完整目标地址防钓鱼） -->

@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { chatConfig } from '../config/chat.config'
+import { syncMetaThemeColor } from './useTheme'
 
 const EDGE_KEY = 'somoe-chat-edge-to-edge'
 
@@ -40,42 +41,48 @@ const chatWidth = ref(readChatWidth())
 
 watch(chatWidth, (v) => localStorage.setItem(CHAT_WIDTH_KEY, String(v)))
 
-/** 消息正文字号（s=13px / m=14px / l=16px，CSS 变量 --msg-font-size 消费） */
-type MsgFontSize = 's' | 'm' | 'l'
+/** 消息正文字号（px，12–22 动态调节，默认 14；CSS 变量 --msg-font-size 消费） */
+export const MSG_FONT_MIN = 12
+export const MSG_FONT_MAX = 22
+const MSG_FONT_DEFAULT = 14
 
 const FONT_SIZE_KEY = 'somoe-chat-font-size'
 
-const FONT_SIZE_PX: Record<MsgFontSize, string> = {
-  s: '13px',
-  m: '14px',
-  l: '16px',
+function clampFontSize(n: number): number {
+  return Math.min(MSG_FONT_MAX, Math.max(MSG_FONT_MIN, Math.round(n)))
 }
 
-function readFontSize(): MsgFontSize {
-  const v = localStorage.getItem(FONT_SIZE_KEY)
-  return v === 's' || v === 'm' || v === 'l' ? v : 'm'
+/** 读取字号（兼容旧版 s/m/l 档位值：s=13 / m=14 / l=16） */
+function readFontSize(): number {
+  const raw = localStorage.getItem(FONT_SIZE_KEY)
+  if (raw === 's') return 13
+  if (raw === 'm') return 14
+  if (raw === 'l') return 16
+  const n = Number(raw)
+  return Number.isFinite(n) ? clampFontSize(n) : MSG_FONT_DEFAULT
 }
 
-const msgFontSize = ref<MsgFontSize>(readFontSize())
+const msgFontSize = ref<number>(readFontSize())
 
 /** 应用字号到根元素 CSS 变量 */
-function applyFontSize(size: MsgFontSize): void {
-  document.documentElement.style.setProperty('--msg-font-size', FONT_SIZE_PX[size])
+function applyFontSize(size: number): void {
+  document.documentElement.style.setProperty('--msg-font-size', `${clampFontSize(size)}px`)
 }
 
 applyFontSize(msgFontSize.value)
 
 watch(msgFontSize, (v) => {
-  localStorage.setItem(FONT_SIZE_KEY, v)
-  applyFontSize(v)
+  const px = clampFontSize(v)
+  localStorage.setItem(FONT_SIZE_KEY, String(px))
+  applyFontSize(px)
 })
 
-/** 界面整体缩放（根字号倍率，rem 布局全部跟随；0.85–1.25） */
-export type UiScale = '0.85' | '0.95' | '1' | '1.1' | '1.25'
+/** 界面整体缩放（根字号倍率，rem 布局全部跟随；0.8–1.35 共 8 档） */
+export type UiScale = '0.8' | '0.85' | '0.95' | '1' | '1.05' | '1.1' | '1.25' | '1.35'
 
 const UI_SCALE_KEY = 'somoe-chat-ui-scale'
 
-const UI_SCALES: readonly UiScale[] = ['0.85', '0.95', '1', '1.1', '1.25']
+const UI_SCALES: readonly UiScale[] = ['0.8', '0.85', '0.95', '1', '1.05', '1.1', '1.25', '1.35']
 
 function readUiScale(): UiScale {
   const v = localStorage.getItem(UI_SCALE_KEY)
@@ -172,7 +179,7 @@ const confirmLinks = ref(localStorage.getItem(CONFIRM_LINKS_KEY) === '1')
 
 watch(confirmLinks, (v) => localStorage.setItem(CONFIRM_LINKS_KEY, v ? '1' : '0'))
 
-/** 发送键行为：开 = Enter 发送、Shift+Enter 换行；关 = Enter 换行、Ctrl/Cmd+Enter 发送 */
+/** 发送键行为：开 = Enter 或 Ctrl/Cmd+Enter 发送、Shift+Enter 换行；关 = Enter 换行、仅 Ctrl/Cmd+Enter 发送 */
 const ENTER_TO_SEND_KEY = 'somoe-chat-enter-to-send'
 
 const enterToSend = ref(localStorage.getItem(ENTER_TO_SEND_KEY) !== '0')
@@ -200,10 +207,10 @@ const messageActionsMode = ref<MessageActionsMode>(readMessageActionsMode())
 
 watch(messageActionsMode, (v) => localStorage.setItem(MSG_ACTIONS_KEY, v))
 
-/** 节日氛围特效：圣诞飘雪 / 跨年彩带 / 情人节花瓣（Canvas 粒子，纯装饰） */
+/** 节日氛围特效：圣诞飘雪 / 跨年彩带 / 情人节花瓣（Canvas 粒子，纯装饰；默认关闭，用户手动开启） */
 const FESTIVE_KEY = 'somoe-chat-festive-effects'
 
-const festiveEffects = ref(localStorage.getItem(FESTIVE_KEY) !== '0')
+const festiveEffects = ref(localStorage.getItem(FESTIVE_KEY) === '1')
 
 watch(festiveEffects, (v) => localStorage.setItem(FESTIVE_KEY, v ? '1' : '0'))
 
@@ -238,17 +245,141 @@ function readAccent(): AccentChoice {
 
 const accentChoice = ref<AccentChoice>(readAccent())
 
-/** 应用强调色到根元素 data-accent（style.css 按色板覆盖 --color-accent，亮暗各自适配） */
-function applyAccent(choice: AccentChoice): void {
-  if (choice === 'default') delete document.documentElement.dataset.accent
+/** 是否启用自定义强调色（默认关闭：不加 data-accent，完全使用主题自带配色） */
+const ACCENT_ENABLED_KEY = 'somoe-chat-accent-enabled'
+
+const accentEnabled = ref(localStorage.getItem(ACCENT_ENABLED_KEY) === '1')
+
+/** 应用强调色到根元素 data-accent（仅「启用且非默认」时覆盖；style.css 亮暗各自适配） */
+function applyAccent(enabled: boolean, choice: AccentChoice): void {
+  if (!enabled || choice === 'default') delete document.documentElement.dataset.accent
   else document.documentElement.dataset.accent = choice
 }
 
-applyAccent(accentChoice.value)
+applyAccent(accentEnabled.value, accentChoice.value)
 
-watch(accentChoice, (v) => {
-  localStorage.setItem(ACCENT_KEY, v)
-  applyAccent(v)
+watch([accentChoice, accentEnabled], () => {
+  localStorage.setItem(ACCENT_KEY, accentChoice.value)
+  localStorage.setItem(ACCENT_ENABLED_KEY, accentEnabled.value ? '1' : '0')
+  applyAccent(accentEnabled.value, accentChoice.value)
+})
+
+/**
+ * 主题风格：journal 手账（默认，奶油纸 × 夜星）/ plain 纯色（纯白 × 纯黑对应）/
+ * christmas 圣诞（暖纸 × 松绿夜色，亮暗双版）；CSS 消费 html[data-theme-style]
+ */
+export type ThemeStyle = 'journal' | 'plain' | 'christmas'
+
+const THEME_STYLE_KEY = 'somoe-chat-theme-style'
+
+function readThemeStyle(): ThemeStyle {
+  const v = localStorage.getItem(THEME_STYLE_KEY)
+  // 默认主题：圣诞（明暗双版）；已存 journal/plain 的沿用用户选择
+  if (v === 'journal' || v === 'plain') return v
+  return 'christmas'
+}
+
+const themeStyle = ref<ThemeStyle>(readThemeStyle())
+
+/** 应用主题风格（journal = 移除属性，走 CSS 默认手账色板） */
+function applyThemeStyle(style: ThemeStyle): void {
+  if (style === 'journal') delete document.documentElement.dataset.themeStyle
+  else document.documentElement.dataset.themeStyle = style
+}
+
+applyThemeStyle(themeStyle.value)
+
+watch(themeStyle, (v) => {
+  localStorage.setItem(THEME_STYLE_KEY, v)
+  applyThemeStyle(v)
+  syncMetaThemeColor()
+})
+
+/** 界面字体：system 系统默认 / kuaile 站酷快乐体 / inter（Inter 西文 + 系统中文字体回退） */
+export type UiFont = 'system' | 'kuaile' | 'inter'
+
+const UI_FONT_KEY = 'somoe-chat-ui-font'
+
+function readUiFont(): UiFont {
+  const v = localStorage.getItem(UI_FONT_KEY)
+  return v === 'kuaile' || v === 'inter' ? v : 'system'
+}
+
+const uiFont = ref<UiFont>(readUiFont())
+
+/** 应用界面字体（CSS 消费 html[data-ui-font]，body 字体栈跟随 --font-ui） */
+function applyUiFont(font: UiFont): void {
+  if (font === 'system') delete document.documentElement.dataset.uiFont
+  else document.documentElement.dataset.uiFont = font
+}
+
+applyUiFont(uiFont.value)
+
+watch(uiFont, (v) => {
+  localStorage.setItem(UI_FONT_KEY, v)
+  applyUiFont(v)
+})
+
+/** 界面字重：300 细 / 400 常规 / 500 中粗 / 600 加粗（CSS 变量 --font-weight-ui，body 继承到标题与按钮） */
+export type UiWeight = '300' | '400' | '500' | '600'
+
+const UI_WEIGHT_KEY = 'somoe-chat-ui-weight'
+
+const UI_WEIGHTS: readonly UiWeight[] = ['300', '400', '500', '600']
+
+function readUiWeight(): UiWeight {
+  const v = localStorage.getItem(UI_WEIGHT_KEY)
+  return UI_WEIGHTS.includes(v as UiWeight) ? (v as UiWeight) : '400'
+}
+
+const uiWeight = ref<UiWeight>(readUiWeight())
+
+function applyUiWeight(weight: UiWeight): void {
+  document.documentElement.style.setProperty('--font-weight-ui', weight)
+}
+
+applyUiWeight(uiWeight.value)
+
+watch(uiWeight, (v) => {
+  localStorage.setItem(UI_WEIGHT_KEY, v)
+  applyUiWeight(v)
+})
+
+/** 房间信息展示方式：panel 菜单信息面板（默认，参考设置面板）/ drawer 右侧抽屉 */
+export type RoomInfoStyle = 'panel' | 'drawer'
+
+const ROOM_INFO_STYLE_KEY = 'somoe-chat-room-info-style'
+
+const roomInfoStyle = ref<RoomInfoStyle>(
+  localStorage.getItem(ROOM_INFO_STYLE_KEY) === 'drawer' ? 'drawer' : 'panel',
+)
+
+watch(roomInfoStyle, (v) => localStorage.setItem(ROOM_INFO_STYLE_KEY, v))
+
+/** 联邦共享表情包（房间状态里的 m.room.image_pack 等）：默认启用 */
+const FED_STICKERS_KEY = 'somoe-chat-fed-stickers'
+
+const federatedStickersEnabled = ref(localStorage.getItem(FED_STICKERS_KEY) !== '0')
+
+watch(federatedStickersEnabled, (v) => localStorage.setItem(FED_STICKERS_KEY, v ? '1' : '0'))
+
+/**
+ * 边缘高光：卡片光晕 / 投影 / 背景光斑（默认关闭 = 去掉高光，界面更透亮简洁；
+ * CSS 消费 html[data-highlight]，'0' 时阴影归零、背景光斑移除）
+ */
+const HIGHLIGHT_KEY = 'somoe-chat-edge-highlight'
+
+const edgeHighlight = ref(localStorage.getItem(HIGHLIGHT_KEY) === '1')
+
+function applyEdgeHighlight(on: boolean): void {
+  document.documentElement.dataset.highlight = on ? '1' : '0'
+}
+
+applyEdgeHighlight(edgeHighlight.value)
+
+watch(edgeHighlight, (v) => {
+  localStorage.setItem(HIGHLIGHT_KEY, v ? '1' : '0')
+  applyEdgeHighlight(v)
 })
 
 export function useAppSettings() {
@@ -272,5 +403,12 @@ export function useAppSettings() {
     privacyPreview,
     festiveEffects,
     accentChoice,
+    accentEnabled,
+    themeStyle,
+    uiFont,
+    uiWeight,
+    roomInfoStyle,
+    federatedStickersEnabled,
+    edgeHighlight,
   }
 }

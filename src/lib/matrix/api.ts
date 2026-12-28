@@ -1110,6 +1110,11 @@ export function buildSyncFilter(timelineLimit: number): Record<string, unknown> 
           'm.room.join_rules',
           'm.room.pinned_events',
           'm.space.child',
+          // 共享表情包：正式规范 m.room.image_pack、旧版 m.image_packs（Sorunome）、
+          // FluffyChat im.ponies.room_emotes——必须在白名单内，否则联邦房间的包不下发
+          'm.room.image_pack',
+          'm.image_packs',
+          'im.ponies.room_emotes',
         ],
       },
       timeline: { limit: timelineLimit },

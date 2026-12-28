@@ -198,6 +198,28 @@ export interface MentionDraft {
   atRoom: boolean
 }
 
+/** 房间共享表情包的图片条目（m.room.image_pack 的 images[shortcode]） */
+export interface RoomImagePackImage {
+  /** mxc 媒体地址 */
+  url: string
+  /** 文本描述/替代文本（发贴纸时作为 body） */
+  body?: string
+  /** 图片信息（m.sticker 同款 ImageInfo） */
+  info?: Record<string, unknown>
+}
+
+/** 房间共享表情包（m.room.image_pack 正式规范；分包状态按 packId 合并后对外呈现） */
+export interface RoomImagePack {
+  /** 包唯一 id（状态事件 state_key 或分包元数据中的 pack_id） */
+  packId: string
+  /** 展示名（pack.display_name；缺省空串） */
+  name: string
+  /** usage：emoticon / sticker（缺省视为两者皆可） */
+  usage: string[]
+  /** shortcode → 图片 */
+  images: Map<string, RoomImagePackImage>
+}
+
 export interface ChatRoom {
   roomId: string
   /** join | invite | knock（敲门等待通过；leave 的房间直接移除） */
@@ -243,6 +265,8 @@ export interface ChatRoom {
   reactions: Map<string, Map<string, ReactionEntry>>
   /** 房间表情包（im.ponies.room_emotes，MSC2545）：state_key → shortcode → mxc */
   roomEmotePacks: Map<string, Map<string, string>>
+  /** 房间共享表情包（m.room.image_pack 正式规范）：state_key → 解析结果（读取时按 packId 合并分包） */
+  imagePackStates: Map<string, RoomImagePack>
   /** 回应事件 id → 位置（撤回清理用） */
   reactionIndex: Map<string, { targetId: string; key: string }>
   /** 被撤回的事件 id */

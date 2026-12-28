@@ -461,7 +461,7 @@ onBeforeUnmount(teardown)
                 </button>
                 <button
                   type="button"
-                  class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                  class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                   :disabled="authBusy"
                   @click="allow()"
                 >
@@ -503,7 +503,7 @@ onBeforeUnmount(teardown)
                 </button>
                 <button
                   type="button"
-                  class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                  class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                   :disabled="authBusy || !password"
                   @click="submitPassword()"
                 >
@@ -537,7 +537,7 @@ onBeforeUnmount(teardown)
                 </button>
                 <button
                   type="button"
-                  class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                  class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                   :disabled="authBusy"
                   @click="confirmSso()"
                 >
@@ -569,7 +569,7 @@ onBeforeUnmount(teardown)
               <p class="font-hand text-lg text-ink">新设备登录成功</p>
               <button
                 type="button"
-                class="mt-1 rounded-full bg-gradient-to-r from-accent to-washi-pink px-8 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
+                class="mt-1 rounded-full bg-accent px-8 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
                 @click="emit('close')"
               >
                 好的
@@ -598,7 +598,7 @@ onBeforeUnmount(teardown)
                 <button
                   v-if="channelUrl || phase === 'expired'"
                   type="button"
-                  class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-accent to-washi-pink px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
+                  class="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95"
                   @click="backToScan()"
                 >
                   重新扫码

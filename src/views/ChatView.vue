@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   AtSign,
   Bell,
@@ -56,10 +56,59 @@ import AppLock from '../components/AppLock.vue'
 import BookmarksModal from '../components/BookmarksModal.vue'
 import CreateRoomModal from '../components/CreateRoomModal.vue'
 import RoomInfoDrawer from '../components/RoomInfoDrawer.vue'
+import RoomInfoPanel from '../components/RoomInfoPanel.vue'
 import Lightbox from '../components/Lightbox.vue'
 import { roomExport } from '../lib/roomExport'
 
 const router = useRouter()
+const route = useRoute()
+
+// ---------- 页面路由：房间 ↔ URL 双向同步 + 刷新恢复上次房间 ----------
+
+/** 最后一次打开的房间 id（刷新/重新登录后恢复到同一会话） */
+const LAST_ROOM_KEY = 'somoe-chat-last-room'
+
+/** 地址栏中的房间 id（/chat/:roomId?；数组/空串归一为 null） */
+const routeRoomId = computed(() => {
+  const v = route.params.roomId
+  const id = Array.isArray(v) ? v[0] : v
+  return typeof id === 'string' && id !== '' ? id : null
+})
+
+// URL → 状态：前进/后退/刷新/直达链接都按地址栏切换房间
+watch(
+  routeRoomId,
+  (id) => {
+    if (id && id !== matrix.activeRoomId.value) matrix.setActiveRoom(id)
+  },
+  { immediate: true },
+)
+
+// 状态 → URL：列表点击/快捷键/通知跳转切房后回写地址栏，并记住最后房间
+watch(
+  () => matrix.activeRoomId.value,
+  (id) => {
+    if (id) {
+      localStorage.setItem(LAST_ROOM_KEY, id)
+      if (routeRoomId.value !== id) void router.replace({ name: 'chat', params: { roomId: id } })
+    } else if (routeRoomId.value) {
+      void router.replace({ name: 'chat' })
+    }
+  },
+)
+
+// 无房间参数的冷启动：全量同步完成后恢复上次房间（仍存在且已加入才算）
+watch(
+  () => matrix.initialSyncDone.value,
+  (done) => {
+    if (!done || matrix.activeRoomId.value) return
+    const last = localStorage.getItem(LAST_ROOM_KEY)
+    if (last && matrix.rooms.get(last)?.membershipState === 'join') {
+      void router.replace({ name: 'chat', params: { roomId: last } })
+    }
+  },
+  { immediate: true },
+)
 
 const drawerOpen = ref(false)
 const showSettings = ref(false)
@@ -262,7 +311,7 @@ const headerMembers = computed<HeaderMember[]>(() => {
 const myName = computed(() => matrix.displayName.value || matrix.me.value)
 
 /** 系统设置：无边距展示 */
-const { edgeToEdge } = useAppSettings()
+const { edgeToEdge, roomInfoStyle } = useAppSettings()
 
 // ---------- 侧栏 / 聊天区分割线拖拽（宽度持久化） ----------
 
@@ -860,6 +909,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
   { desc: '切换到列表第 1-9 个房间', keys: ['Ctrl', '1-9'] },
   { desc: '编辑自己最近一条消息（输入框空时）', keys: ['↑'] },
   { desc: '发送消息', keys: ['Enter'] },
+  { desc: '发送消息（两种模式通用）', keys: ['Ctrl', 'Enter'] },
   { desc: '换行', keys: ['Shift', 'Enter'] },
   { desc: '粘贴截图 / 文件直接上传', keys: ['Ctrl', 'V'] },
   { desc: '提及成员 / @room', keys: ['@'] },
@@ -1063,7 +1113,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
         <button
           v-if="matrix.connection.value === 'offline'"
           type="button"
-          class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-accent to-washi-pink px-5 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-105 active:scale-95"
+          class="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-105 active:scale-95"
           @click="matrix.resync()"
         >
           <RotateCw class="size-4" />
@@ -1562,7 +1612,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
           </p>
           <button
             type="button"
-            class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-accent to-washi-pink px-5 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-105 active:scale-95"
+            class="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-105 active:scale-95"
             @click="showCreate = true"
           >
             <MessageSquarePlus class="size-4" />
@@ -1573,7 +1623,7 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
           <p class="font-hand text-base text-ink">选一个房间，开始聊天吧</p>
           <button
             type="button"
-            class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-accent to-washi-pink px-5 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-105 active:scale-95 md:hidden"
+            class="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-105 active:scale-95 md:hidden"
             @click="drawerOpen = true"
           >
             <LogIn class="size-4" />
@@ -1582,10 +1632,18 @@ const shortcutRows: { desc: string; keys: string[] }[] = [
         </template>
       </div>
 
-      <!-- 房间信息抽屉 -->
+      <!-- 房间信息：菜单信息面板（默认） / 右侧抽屉 -->
+      <RoomInfoPanel
+        v-if="showRoomInfo && room && roomInfoStyle === 'panel'"
+        :room="room"
+        @close="showRoomInfo = false"
+        @open-room="onOpenRoom"
+        @thread="onDrawerThread"
+        @view-media="openMedia"
+      />
       <transition name="drawer-right">
         <RoomInfoDrawer
-          v-if="showRoomInfo && room"
+          v-if="showRoomInfo && room && roomInfoStyle === 'drawer'"
           :room="room"
           @close="showRoomInfo = false"
           @open-room="onOpenRoom"

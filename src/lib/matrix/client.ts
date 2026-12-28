@@ -134,6 +134,8 @@ import type {
   UrlPreview,
   RequestTokenResult,
   RoomMember,
+  RoomImagePack,
+  RoomImagePackImage,
   ScheduledMessageInfo,
   SpaceChild,
   SpaceHierarchyRoom,
@@ -2029,6 +2031,7 @@ export class MatrixClient {
         pollEvents: [],
         reactions: new Map(),
         roomEmotePacks: new Map(),
+        imagePackStates: new Map(),
         reactionIndex: new Map(),
         redactedIds: new Set(),
         redactedBy: new Map(),
@@ -2105,22 +2108,87 @@ export class MatrixClient {
         room.pinnedEventIds = readStringArray(ev.content['pinned'])
         break
       case 'im.ponies.room_emotes': {
-        // 房间表情包（MSC2545）：{ images: { shortcode: { url } } }，url 为 mxc 字符串或 { mxc, sha256 }
-        const images = ev.content['images']
+        // 房间表情包（MSC2545）：{ images: { shortcode: { url, body?, info? } }, pack?: { display_name?, usage? } }
+        // url 为 mxc 字符串或 { mxc, sha256 }；同时写入 imagePackStates（带包名），供表情面板显示
+        const key = ev.state_key ?? ''
+        const imagesRaw = ev.content['images']
         const pack = new Map<string, string>()
-        if (isRecord(images)) {
-          for (const code of Object.keys(images)) {
-            const item = images[code]
+        const packImages = new Map<string, RoomImagePackImage>()
+        if (isRecord(imagesRaw)) {
+          for (const code of Object.keys(imagesRaw)) {
+            const item = imagesRaw[code]
             if (!isRecord(item)) continue
             const raw = item['url']
             let mxc: string | undefined
             if (typeof raw === 'string') mxc = raw
             else if (isRecord(raw)) mxc = readString(raw['mxc'])
-            if (mxc && mxc.startsWith('mxc://')) pack.set(code, mxc)
+            if (!mxc || !mxc.startsWith('mxc://')) continue
+            pack.set(code, mxc)
+            const img: RoomImagePackImage = { url: mxc }
+            const body = readString(item['body'])
+            if (body !== undefined) img.body = body
+            if (isRecord(item['info'])) img.info = item['info']
+            packImages.set(code, img)
           }
         }
-        if (pack.size > 0) room.roomEmotePacks.set(ev.state_key ?? '', pack)
-        else room.roomEmotePacks.delete(ev.state_key ?? '')
+        if (pack.size > 0) {
+          room.roomEmotePacks.set(key, pack)
+          const meta = isRecord(ev.content['pack']) ? ev.content['pack'] : {}
+          const usageRaw = meta['usage']
+          room.imagePackStates.set(`im.ponies:${key}`, {
+            packId: `im.ponies:${key}`,
+            name: readString(meta['display_name']) ?? '',
+            usage: Array.isArray(usageRaw)
+              ? usageRaw.filter((u): u is string => typeof u === 'string')
+              : [],
+            images: packImages,
+          })
+        } else {
+          room.roomEmotePacks.delete(key)
+          room.imagePackStates.delete(`im.ponies:${key}`)
+        }
+        break
+      }
+      case 'm.room.image_pack':
+      case 'm.image_packs': {
+        // 共享表情包：正式规范 m.room.image_pack / 旧版 m.image_packs（Sorunome）
+        // content: { images: { shortcode: { url, body?, info? } }, pack: { display_name?, usage? } }
+        // 本站发布的大包按 im.somoe.pack_id 分包（多个 state_key），读取时按 packId 合并；
+        // 规范允许空 state_key（只是普通唯一标识），这里同样接受
+        const key = ev.state_key ?? ''
+        const images = ev.content['images']
+        const packMeta = isRecord(ev.content['pack']) ? ev.content['pack'] : {}
+        const parsed = new Map<string, RoomImagePackImage>()
+        if (isRecord(images)) {
+          for (const code of Object.keys(images)) {
+            const item = images[code]
+            if (!isRecord(item)) continue
+            const raw = item['url']
+            let url: string | undefined
+            if (typeof raw === 'string') url = raw
+            else if (isRecord(raw)) url = readString(raw['mxc'])
+            if (!url || !url.startsWith('mxc://')) continue
+            const img: RoomImagePackImage = { url }
+            const body = readString(item['body'])
+            if (body !== undefined) img.body = body
+            if (isRecord(item['info'])) img.info = item['info']
+            parsed.set(code, img)
+          }
+        }
+        const packId = readString(packMeta['im.somoe.pack_id']) ?? key
+        if (parsed.size > 0) {
+          const usageRaw = packMeta['usage']
+          room.imagePackStates.set(key, {
+            packId,
+            name: readString(packMeta['display_name']) ?? '',
+            usage: Array.isArray(usageRaw)
+              ? usageRaw.filter((u): u is string => typeof u === 'string')
+              : [],
+            images: parsed,
+          })
+        } else {
+          room.imagePackStates.delete(key)
+        }
         break
       }
       case 'm.room.power_levels':
@@ -3429,6 +3497,66 @@ export class MatrixClient {
       if (mxc) return mxc
     }
     return null
+  }
+
+  // ---------- 房间共享表情包（m.room.image_pack，正式规范） ----------
+
+  /**
+   * 读取房间共享表情包（按 packId 合并分包，按名称排序）。
+   * 依赖 applyStateEvent 对 m.room.image_pack 的增量解析；
+   * 联邦房间里的包随房间状态事件天然同步，无需额外网络请求。
+   */
+  roomImagePacks(roomId: string): RoomImagePack[] {
+    const room = this.rooms.get(roomId)
+    if (!room) return []
+    const merged = new Map<string, RoomImagePack>()
+    for (const part of room.imagePackStates.values()) {
+      const cur = merged.get(part.packId)
+      if (cur) {
+        for (const [code, img] of part.images) {
+          if (!cur.images.has(code)) cur.images.set(code, img)
+        }
+        if (!cur.name && part.name) cur.name = part.name
+        if (cur.usage.length === 0 && part.usage.length > 0) cur.usage = [...part.usage]
+      } else {
+        merged.set(part.packId, {
+          packId: part.packId,
+          name: part.name,
+          usage: [...part.usage],
+          images: new Map(part.images),
+        })
+      }
+    }
+    // 兜底兼容：未写入 imagePackStates 的旧式 emote 包（仅有 shortcode → mxc）
+    for (const [stateKey, map] of room.roomEmotePacks) {
+      if (merged.has(`im.ponies:${stateKey}`) || merged.has(stateKey) || map.size === 0) continue
+      const images = new Map<string, RoomImagePackImage>()
+      for (const [code, mxc] of map) images.set(code, { url: mxc })
+      merged.set(`im.ponies:${stateKey}`, {
+        packId: `im.ponies:${stateKey}`,
+        name: '',
+        usage: ['sticker', 'emoticon'],
+        images,
+      })
+    }
+    return [...merged.values()].sort((a, b) =>
+      (a.name || a.packId).localeCompare(b.name || b.packId, 'zh-Hans-CN'),
+    )
+  }
+
+  /** 用房间共享表情包的图片直接发 m.sticker（mxc 直发，不重新上传） */
+  async sendRoomPackSticker(
+    roomId: string,
+    shortcode: string,
+    img: RoomImagePackImage,
+  ): Promise<void> {
+    const room = this.rooms.get(roomId)
+    if (!room) return
+    await this.sendAndEcho(
+      room,
+      { body: img.body ?? shortcode, url: img.url, info: img.info ?? {} },
+      'm.sticker',
+    )
   }
 
   /** 切换表情回应（已回应则撤回该回应） */

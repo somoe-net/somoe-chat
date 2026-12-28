@@ -7,8 +7,6 @@ import {
   Bold,
   Braces,
   CalendarClock,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Code,
   FileText,
@@ -31,7 +29,7 @@ import {
   X,
   Zap,
 } from '@lucide/vue'
-import type { ChatRoom, MatrixEvent, MentionDraft } from '../lib/matrix/types'
+import type { ChatRoom, MatrixEvent, MentionDraft, RoomImagePack, RoomImagePackImage } from '../lib/matrix/types'
 import { matrix, messageBodyOf } from '../lib/matrix/client'
 import type { MyStickerEntry } from '../lib/matrix/client'
 import { useMentions } from '../composables/useMentions'
@@ -39,14 +37,8 @@ import { useSlashCommands } from '../composables/useSlashCommands'
 import { useColonEmoji } from '../composables/useColonEmoji'
 import { useAppSettings } from '../composables/useAppSettings'
 import { EMOJI_CATEGORIES } from '../config/emoji'
-import type { LottieFace as LottieFaceEntry } from '../config/lottie'
-import { LOTTIE_PACK_FACES, lottieMark } from '../config/lottie'
-import { STICKER_CATEGORIES, stickerMark, stickerUrl } from '../config/stickers'
-import type { StickerFace } from '../config/stickers'
-import { PACKS, packOf } from '../config/packs'
-import { renderLottiePoster } from '../utils/lottiePoster'
+import { localStickerPacks, type LocalStickerImage, type LocalStickerPack } from '../lib/localStickerPacks'
 import { computeWaveform } from '../utils/waveform'
-import LottieThumb from './LottieThumb.vue'
 import UserAvatar from './UserAvatar.vue'
 import CreatePollModal from './CreatePollModal.vue'
 import { formatBytes, stripReplyFallback } from '../utils/format'
@@ -128,8 +120,8 @@ function hoverMention(i: number): void {
   mentionIndex.value = i
 }
 
-/** 发送键行为：开 = Enter 发送；关 = Enter 换行、Ctrl/Cmd+Enter 发送（设置 → 系统） */
-const { enterToSend, chatWidth } = useAppSettings()
+/** 发送键行为：开 = Enter 或 Ctrl/Cmd+Enter 发送；关 = Enter 换行、仅 Ctrl/Cmd+Enter 发送（设置 → 系统） */
+const { enterToSend, chatWidth, federatedStickersEnabled } = useAppSettings()
 
 /** 浮层滚动容器：键盘导航时让高亮项滚进可视区 */
 const mentionListEl = ref<HTMLElement | null>(null)
@@ -888,11 +880,9 @@ function onKeydown(e: KeyboardEvent): void {
     emit('edit-last')
     return
   }
-  // Enter 发送，Shift+Enter 换行；「Enter 换行」模式下改为 Ctrl/Cmd+Enter 发送；输入法组合中不触发
+  // Enter 发送，Shift+Enter 换行；Ctrl/Cmd+Enter 在两种模式下都发送；「Enter 换行」模式下仅 Ctrl/Cmd+Enter 发送；输入法组合中不触发
   if (e.key === 'Enter' && !e.isComposing) {
-    const sendNow = enterToSend.value
-      ? !e.shiftKey && !e.ctrlKey && !e.metaKey
-      : e.ctrlKey || e.metaKey
+    const sendNow = !e.shiftKey && (enterToSend.value || e.ctrlKey || e.metaKey)
     if (sendNow) {
       e.preventDefault()
       void send()
@@ -921,26 +911,64 @@ function wrapSelection(before: string, after: string): void {
 const emojiOpen = ref(false)
 const emojiCategory = ref(0)
 
-/** 面板页签：按 packs.ts 包注册表生成（visible 才展示，顺序即配置顺序） */
+/**
+ * 面板页签：我的贴纸（云同步）+ 用户导入的本地表情包 + Unicode emoji 分类 + 房间共享表情包。
+ * 项目不再内置任何表情包数据，贴纸由用户自己导入（设置 → 表情包，存于本机 IndexedDB）。
+ */
 type PanelTab =
-  | { kind: 'lottie'; id: string; label: string }
-  | { kind: 'sticker'; id: string; label: string; stickers: StickerFace[]; dense: boolean }
   | { kind: 'emoji'; id: string; label: string }
   | { kind: 'my'; id: string; label: string }
+  | { kind: 'pack'; id: string; label: string; pack: LocalStickerPack }
+  | { kind: 'room'; id: string; label: string; pack: RoomImagePack }
 
-const panelTabs: PanelTab[] = [
+/** 基础页签（我的 + 导入的本地表情包 + Unicode emoji 分类） */
+const baseTabs = computed<PanelTab[]>(() => [
   { kind: 'my', id: 'my', label: '我的' },
-  ...PACKS.filter((p) => p.visible).flatMap((p): PanelTab[] => {
-    if (p.kind === 'lottie') return [{ kind: 'lottie', id: p.id, label: p.label }]
-    if (p.kind === 'sticker') {
-      const c = STICKER_CATEGORIES.find((s) => s.id === p.id)
-      if (!c) return []
-      return [{ kind: 'sticker', id: c.id, label: c.label, stickers: c.stickers, dense: c.dense ?? false }]
-    }
-    const c = EMOJI_CATEGORIES.find((s) => s.id === p.id)
-    return c ? [{ kind: 'emoji', id: c.id, label: c.label }] : []
-  }),
-]
+  ...localStickerPacks.value.map(
+    (p): PanelTab => ({ kind: 'pack', id: `local:${p.id}`, label: p.name, pack: p }),
+  ),
+  ...EMOJI_CATEGORIES.map((c): PanelTab => ({ kind: 'emoji', id: c.id, label: c.label })),
+])
+
+/** 房间共享表情包（联邦随房间状态同步；联邦表情包开关关闭时不下发到面板） */
+const roomPacks = computed(() =>
+  federatedStickersEnabled.value ? matrix.roomImagePacks(props.room.roomId) : [],
+)
+
+/** 房间名（无包名时回退展示；规范建议 display_name 缺省取房间名） */
+const roomLabelBase = computed(() => {
+  const alias = props.room.canonicalAlias?.replace(/^#/, '').split(':')[0] ?? ''
+  return props.room.nameOverride || alias
+})
+
+const panelTabs = computed<PanelTab[]>(() => {
+  const unnamedTotal = roomPacks.value.filter((p) => !p.name).length
+  let unnamedSeen = 0
+  return [
+    ...baseTabs.value,
+    ...roomPacks.value.map((p): PanelTab => {
+      let label = p.name
+      if (!label) {
+        unnamedSeen++
+        label =
+          unnamedTotal > 1
+            ? `联邦表情 ${unnamedSeen}`
+            : roomLabelBase.value
+              ? `${roomLabelBase.value}·表情`
+              : '联邦表情'
+      }
+      return { kind: 'room', id: `room:${p.packId}`, label, pack: p }
+    }),
+  ]
+})
+
+// 房间切换/包被撤下时页签数量变化：索引越界则回到第一个页签
+watch(
+  () => panelTabs.value.length,
+  (n) => {
+    if (emojiCategory.value >= n) emojiCategory.value = 0
+  },
+)
 
 // ---------- 个人自定义贴纸（im.somoe.my_stickers 账号数据，云同步） ----------
 
@@ -1024,76 +1052,58 @@ async function removeMyStickerAt(mxc: string): Promise<void> {
 /** 配置全隐时的兜底页签，避免模板取值崩溃 */
 const fallbackTab: PanelTab = { kind: 'emoji', id: 'smileys', label: '笑脸' }
 
-const activeTab = computed(() => panelTabs[emojiCategory.value] ?? panelTabs[0] ?? fallbackTab)
-/** 当前页签所在包是否可发送（enabled=false 时格子置灰禁点，config/packs.ts） */
-const activeTabEnabled = computed(() => packOf(activeTab.value.id)?.enabled ?? true)
-/** 当前页签的 emoji 列表（模板网格渲染用） */
-const emojiList = computed(
-  () => EMOJI_CATEGORIES.find((c) => c.id === activeTab.value.id)?.emojis ?? [],
-)
-/** 当前页签的动态表情列表（按包 id 取名录） */
-const lottieList = computed(() =>
-  activeTab.value.kind === 'lottie' ? (LOTTIE_PACK_FACES[activeTab.value.id] ?? []) : [],
-)
-/** 是否为动态表情页签 */
-const isLottieTab = computed(() => activeTab.value.kind === 'lottie')
+const activeTab = computed(() => panelTabs.value[emojiCategory.value] ?? panelTabs.value[0] ?? fallbackTab)
 
-/** 动态表情滚动分页：一次只挂载一页，滚动到底部续挂，避免上百个动画同屏卡顿 */
-const LOTTIE_PAGE_SIZE = 35
-const lottieVisible = ref(LOTTIE_PAGE_SIZE)
-const lottieShown = computed(() => lottieList.value.slice(0, lottieVisible.value))
-const lottieGridRef = ref<HTMLElement | null>(null)
+// ---------- 房间共享表情包（m.room.image_pack）缩略图与发送 ----------
 
-watch(emojiCategory, () => {
-  lottieVisible.value = LOTTIE_PAGE_SIZE
-})
+/** 房间共享表情缩略图缓存（mxc → blob URL） */
+const roomThumbs = ref(new Map<string, string>())
 
-function onLottieScroll(e: Event): void {
-  const el = e.target as HTMLElement
-  const total = lottieList.value.length
-  if (lottieVisible.value >= total) return
-  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 60) {
-    lottieVisible.value = Math.min(lottieVisible.value + LOTTIE_PAGE_SIZE, total)
-  }
-}
-
-/** 首屏自填充：内容不足一屏时没有滚动条，@scroll 永远不触发（死锁），
- *  需在挂载后自动续挂直到出现滚动条或列表耗尽 */
 watch(
-  () => [emojiCategory.value, lottieVisible.value, emojiOpen.value] as const,
-  () => {
-    if (!isLottieTab.value) return
-    void nextTick(() => {
-      const el = lottieGridRef.value
-      if (!el) return
-      const total = lottieList.value.length
-      if (lottieVisible.value < total && el.scrollHeight <= el.clientHeight + 4) {
-        lottieVisible.value = Math.min(lottieVisible.value + LOTTIE_PAGE_SIZE, total)
+  roomPacks,
+  (packs) => {
+    for (const p of packs) {
+      for (const img of p.images.values()) {
+        if (roomThumbs.value.has(img.url)) continue
+        void matrix
+          .resolveImage(img.url, 128)
+          .then((url) => {
+            roomThumbs.value = new Map(roomThumbs.value).set(img.url, url)
+          })
+          .catch(() => {})
       }
-    })
+    }
   },
   { immediate: true },
 )
 
-/** 页签栏横向滚动：隐藏滚动条，用左右箭头按钮切换 */
-const tabsRef = ref<HTMLElement | null>(null)
-const tabsAtStart = ref(true)
-const tabsAtEnd = ref(false)
+/** 当前房间表情页签的图片列表（Map 转数组供模板遍历） */
+const roomTabImages = computed<Array<{ code: string; img: RoomImagePackImage }>>(() =>
+  activeTab.value.kind === 'room'
+    ? [...activeTab.value.pack.images].map(([code, img]) => ({ code, img }))
+    : [],
+)
 
-function updateTabsScrollState(): void {
-  const el = tabsRef.value
-  if (!el) return
-  tabsAtStart.value = el.scrollLeft <= 1
-  tabsAtEnd.value = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+/** 点击房间共享表情：立即以 m.sticker 发出（mxc 直发，不重新上传） */
+async function sendRoomPackStickerAt(shortcode: string, img: RoomImagePackImage): Promise<void> {
+  if (uploading.value) return
+  uploading.value = true
+  emojiOpen.value = false
+  uploadName.value = '房间表情'
+  uploadError.value = ''
+  uploadProgress.value = -1
+  try {
+    await matrix.sendRoomPackSticker(props.room.roomId, shortcode, img)
+  } catch {
+    uploadError.value = '表情发送失败，请重试'
+  } finally {
+    uploading.value = false
+  }
 }
-
-function scrollTabs(dir: 1 | -1): void {
-  tabsRef.value?.scrollBy({ left: dir * 160, behavior: 'smooth' })
-}
-
-watch(emojiOpen, (open) => {
-  if (open) void nextTick(updateTabsScrollState)
-})
+/** 当前页签的 emoji 列表（模板网格渲染用） */
+const emojiList = computed(
+  () => EMOJI_CATEGORIES.find((c) => c.id === activeTab.value.id)?.emojis ?? [],
+)
 
 /** 页签显示名 */
 function tabLabel(tab: PanelTab): string {
@@ -1230,65 +1240,24 @@ async function blobImageSize(blob: Blob): Promise<{ width: number; height: numbe
   }
 }
 
-/** 点击动态表情：首帧截图以 m.sticker 发出（其他客户端可见静态图），本站解析标记播放动画 */
-async function sendLottie(face: LottieFaceEntry): Promise<void> {
+/** 点击用户导入的表情包图片：原图上传后以 m.sticker 发出（其它客户端可直接显示） */
+async function sendLocalSticker(img: LocalStickerImage): Promise<void> {
   if (uploading.value) return
   uploading.value = true
   // 点击即收面板，上传/发送在后台继续（进度条在输入栏显示）
-  emojiOpen.value = false
-  uploadName.value = '动态表情'
-  uploadError.value = ''
-  uploadProgress.value = -1
-  try {
-    const marker = lottieMark(face.name)
-    const poster = await renderLottiePoster(face.name)
-    if (poster) {
-      await matrix.sendStickerEvent(props.room.roomId, {
-        body: marker,
-        blob: poster,
-        filename: `${face.name}.png`,
-        mimetype: 'image/png',
-        width: 256,
-        height: 256,
-      })
-    } else {
-      // 首帧截图失败：退回纯文本标记（仅本站可看）
-      await matrix.sendMessage(props.room.roomId, marker)
-    }
-  } catch {
-    uploadError.value = '表情发送失败，请重试'
-  } finally {
-    uploading.value = false
-  }
-}
-
-/** 点击静态贴纸：原图以 m.sticker 发出（其他客户端直接显示图片），本站解析标记渲染 */
-async function sendSticker(id: string): Promise<void> {
-  if (uploading.value) return
-  uploading.value = true
-  // 点击即收面板，取图/上传/发送在后台继续（进度条在输入栏显示）
   emojiOpen.value = false
   uploadName.value = '贴纸'
   uploadError.value = ''
   uploadProgress.value = -1
   try {
-    const url = stickerUrl(id)
-    if (url) {
-      const resp = await fetch(url)
-      const blob = await resp.blob()
-      const dims = await blobImageSize(blob)
-      const ext = blob.type === 'image/gif' ? 'gif' : blob.type === 'image/png' ? 'png' : 'webp'
-      await matrix.sendStickerEvent(props.room.roomId, {
-        body: stickerMark(id),
-        blob,
-        filename: `${id.split('/').pop() ?? id}.${ext}`,
-        mimetype: blob.type || 'image/webp',
-        width: dims.width,
-        height: dims.height,
-      })
-    } else {
-      await matrix.sendMessage(props.room.roomId, stickerMark(id))
-    }
+    await matrix.sendStickerEvent(props.room.roomId, {
+      body: img.name,
+      blob: img.blob,
+      filename: img.name,
+      mimetype: img.mimetype || 'image/png',
+      width: img.width,
+      height: img.height,
+    })
   } catch {
     uploadError.value = '贴纸发送失败，请重试'
   } finally {
@@ -1374,8 +1343,9 @@ async function doSchedule(): Promise<void> {
     matrix.clearRoomDraft(props.room.roomId)
     await nextTick(autoResize)
     scheduleOpen.value = false
-  } catch {
-    scheduleError.value = '定时失败，请稍后重试'
+  } catch (error) {
+    scheduleError.value =
+      error instanceof Error && error.message ? error.message : '定时失败，请稍后重试'
   } finally {
     scheduling.value = false
   }
@@ -1486,7 +1456,7 @@ onBeforeUnmount(() => {
       <div v-if="uploading && uploadProgress >= 0" class="mb-2 flex items-center gap-2" aria-hidden="true">
         <div class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-paper-dark">
           <div
-            class="h-full rounded-full bg-gradient-to-r from-accent to-washi-pink transition-[width] duration-150"
+            class="h-full rounded-full bg-accent transition-[width] duration-150"
             :style="{ width: `${uploadProgress}%` }"
           ></div>
         </div>
@@ -1839,7 +1809,7 @@ onBeforeUnmount(() => {
             <!-- 发送：图标 + 文字 -->
             <button
               type="button"
-              class="ml-1.5 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-br from-accent to-washi-pink px-4 py-1.5 font-hand text-xs text-white shadow-sticker transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+              class="ml-1.5 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 font-hand text-xs text-white shadow-sticker transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
               :disabled="(!text.trim() && attachments.length === 0) || uploading"
               aria-label="发送"
               title="发送"
@@ -1920,11 +1890,11 @@ onBeforeUnmount(() => {
           </div>
         </transition>
 
-        <!-- 表情面板：分类页签 + 网格，emoji 插入到光标处、贴纸点击立即发送 -->
+        <!-- 表情面板：左侧分类菜单 + 右侧网格，emoji 插入到光标处、贴纸点击立即发送 -->
         <transition name="fade-up">
           <div
             v-if="emojiOpen"
-            class="absolute bottom-full left-0 z-20 mb-2 w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line/70 bg-paper-card p-3 shadow-card"
+            class="absolute bottom-full left-0 z-20 mb-2 w-[34rem] max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line/70 bg-paper-card p-3 shadow-card"
           >
             <div class="mb-2 flex items-center gap-2 font-hand text-xs text-ink">
               <Smile class="size-4 shrink-0 text-accent" />
@@ -1934,9 +1904,9 @@ onBeforeUnmount(() => {
                     ? '我的贴纸：点击发送，右上角管理'
                     : activeTab.kind === 'emoji'
                       ? '选择表情，插入到光标处'
-                      : activeTab.kind === 'sticker'
-                        ? '点击贴纸，立即发送'
-                        : '点击动态表情，立即发送'
+                      : activeTab.kind === 'pack'
+                        ? '导入的表情包：点击立即发送'
+                        : '联邦共享表情包：点击立即发送'
                 }}
               </span>
               <button
@@ -1948,115 +1918,100 @@ onBeforeUnmount(() => {
                 <X class="size-3.5" />
               </button>
             </div>
-            <!-- 分类页签：贴纸分类 + emoji 分类，隐藏滚动条，左右箭头常驻切换 -->
-            <div class="mb-2 flex items-center gap-1">
-              <button
-                type="button"
-                class="grid size-6 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
-                :disabled="tabsAtStart"
-                aria-label="向左切换分类"
-                @click="scrollTabs(-1)"
-              >
-                <ChevronLeft class="size-3.5" />
-              </button>
-              <div
-                ref="tabsRef"
-                class="tabs-scroll flex min-w-0 flex-1 gap-1 overflow-x-auto scroll-smooth"
-                @scroll.passive="updateTabsScrollState"
+            <div class="flex h-[min(26rem,calc(100vw-9.5rem))] gap-2">
+              <!-- 左侧分类菜单：纵向排列，随面板高度滚动 -->
+              <nav
+                class="scrollbar-none flex h-full w-24 shrink-0 flex-col gap-0.5 overflow-y-auto rounded-xl border border-line/50 bg-paper/40 p-1"
+                aria-label="表情分类"
               >
                 <button
                   v-for="(tab, i) in panelTabs"
                   :key="`${tab.kind}-${i}`"
                   type="button"
-                  class="shrink-0 rounded-full px-2.5 py-1 font-hand text-[11px] transition-colors"
+                  class="w-full shrink-0 truncate rounded-lg px-2 py-1.5 text-left font-hand text-[11px] transition-colors"
                   :class="
-                    emojiCategory === i ? 'bg-accent/20 text-ink' : 'text-ink-soft hover:bg-paper-dark'
+                    emojiCategory === i
+                      ? 'bg-accent/15 font-semibold text-accent'
+                      : 'text-ink-soft hover:bg-paper-dark hover:text-ink'
                   "
+                  :aria-pressed="emojiCategory === i"
                   @click="emojiCategory = i"
                 >
                   {{ tabLabel(tab) }}
                 </button>
-              </div>
-              <button
-                type="button"
-                class="grid size-6 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-dark hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
-                :disabled="tabsAtEnd"
-                aria-label="向右切换分类"
-                @click="scrollTabs(1)"
-              >
-                <ChevronRight class="size-3.5" />
-              </button>
-            </div>
+              </nav>
+              <!-- 右侧内容区（网格）：正方形区域（高度=宽度，随面板收缩） -->
+              <div class="min-w-0 flex-1 h-full">
             <!-- emoji 网格：固定高度，点击插入，面板保持打开 -->
             <div
               v-if="activeTab.kind === 'emoji'"
-              class="grid-scroll grid h-60 grid-cols-8 content-start gap-0.5 overflow-y-auto"
+              class="grid-scroll grid h-full grid-cols-8 content-start gap-0.5 overflow-y-auto"
             >
               <button
                 v-for="(e, i) in emojiList"
                 :key="i"
                 type="button"
-                class="grid size-8 place-items-center rounded-lg text-lg leading-none transition-transform hover:scale-125 hover:bg-paper-dark disabled:pointer-events-none disabled:opacity-30 disabled:hover:scale-100"
-                :disabled="!activeTabEnabled"
+                class="grid size-8 place-items-center rounded-lg text-lg leading-none hover:bg-paper-dark"
                 @click="insertEmoji(e)"
               >
                 {{ e }}
               </button>
             </div>
-            <!-- 静态贴纸网格（QQ/微信等图片表情包）：图片直显，点击立即发送；dense 分类用 8 列小格 -->
+            <!-- 用户导入的表情包：本地图片直显，点击立即发送 -->
             <div
-              v-else-if="activeTab.kind === 'sticker'"
-              class="grid-scroll grid h-60 content-start overflow-y-auto pr-0.5"
-              :class="activeTab.dense ? 'grid-cols-8 gap-0.5' : 'grid-cols-4 gap-2'"
+              v-else-if="activeTab.kind === 'pack'"
+              class="grid-scroll grid h-full grid-cols-4 content-start gap-2 overflow-y-auto pr-0.5"
             >
               <button
-                v-for="face in activeTab.stickers"
-                :key="face.id"
+                v-for="img in activeTab.pack.images"
+                :key="img.id"
                 type="button"
-                class="grid w-full place-items-center rounded-xl p-0.5 transition-transform hover:scale-110 hover:bg-paper-dark disabled:cursor-wait disabled:opacity-40 disabled:hover:scale-100"
-                :aria-label="face.label"
-                :title="face.label"
-                :disabled="uploading || !activeTabEnabled"
-                @click="sendSticker(face.id)"
+                class="grid w-full place-items-center rounded-xl p-0.5 hover:bg-paper-dark disabled:cursor-wait disabled:opacity-40"
+                :aria-label="img.name"
+                :title="img.name"
+                :disabled="uploading"
+                @click="sendLocalSticker(img)"
               >
-                <!-- 高度固定、宽度随列宽自适应（max-w-full）：格子不会超出容器宽，杜绝横向滚动条 -->
                 <img
-                  :src="stickerUrl(face.id) ?? ''"
-                  :alt="face.label"
-                  class="object-contain"
-                  :class="activeTab.dense ? 'h-10 max-w-full' : 'h-20 max-w-full p-1'"
+                  :src="img.url"
+                  :alt="img.name"
+                  class="h-20 max-w-full p-1 object-contain"
                   loading="lazy"
                   draggable="false"
                 />
               </button>
             </div>
-            <!-- 动态表情网格：Lottie 实时渲染，滚动分页挂载，点击立即发送 -->
+            <!-- 房间共享表情包（m.room.image_pack）：随房间状态联邦同步，点击立即发送 -->
             <div
-              v-else-if="isLottieTab"
-              ref="lottieGridRef"
-              class="grid-scroll grid h-60 grid-cols-7 content-start gap-2 overflow-y-auto pr-0.5"
-              @scroll="onLottieScroll"
+              v-else-if="activeTab.kind === 'room'"
+              class="grid-scroll grid h-full grid-cols-4 content-start gap-2 overflow-y-auto pr-0.5"
             >
               <button
-                v-for="face in lottieShown"
-                :key="face.name"
+                v-for="item in roomTabImages"
+                :key="item.code"
                 type="button"
-                class="grid place-items-center rounded-xl transition-transform hover:scale-110 hover:bg-paper-dark disabled:cursor-wait disabled:opacity-40 disabled:hover:scale-100"
-                :aria-label="face.label"
-                :title="face.label"
-                :disabled="uploading || !activeTabEnabled"
-                @click="sendLottie(face)"
+                class="grid w-full place-items-center rounded-xl p-0.5 hover:bg-paper-dark disabled:cursor-wait disabled:opacity-40"
+                :aria-label="item.img.body ?? item.code"
+                :title="item.img.body ?? item.code"
+                :disabled="uploading"
+                @click="sendRoomPackStickerAt(item.code, item.img)"
               >
-                <LottieThumb :name="face.name" :size="44" />
+                <img
+                  :src="roomThumbs.get(item.img.url) ?? ''"
+                  :alt="item.img.body ?? item.code"
+                  class="h-20 max-w-full p-1 object-contain"
+                  loading="lazy"
+                  draggable="false"
+                />
               </button>
             </div>
             <!-- 我的贴纸：个人自定义贴纸（云同步），点击发送，悬浮删除，尾格虚线上传 -->
-            <div v-else-if="activeTab.kind === 'my'" class="flex flex-col">
+            <div v-else-if="activeTab.kind === 'my'" class="flex h-full min-h-0 flex-col">
               <p v-if="myStickerError" class="mb-1.5 font-hand text-[11px] text-red-400">
                 {{ myStickerError }}
               </p>
-              <!-- 与其它分类同高（h-60）；pr-1.5 给悬浮删除按钮的 -right-1 外凸留位，不撑出横向滚动条 -->
-              <div class="grid-scroll grid h-60 grid-cols-4 content-start gap-2 overflow-y-auto pr-1.5">
+              <!-- 与其它分类同高（填满方形区）；pr-1.5 给悬浮删除按钮的 -right-1 外凸留位，不撑出横向滚动条 -->
+              <div class="grid-scroll grid min-h-0 flex-1 grid-cols-4 content-start gap-2 overflow-y-auto pr-1.5">
                 <div
                   v-for="entry in matrix.myStickers.value"
                   :key="entry.mxc"
@@ -2064,7 +2019,7 @@ onBeforeUnmount(() => {
                 >
                   <button
                     type="button"
-                    class="grid w-full place-items-center rounded-xl p-0.5 transition-transform hover:scale-110 hover:bg-paper-dark disabled:cursor-wait disabled:opacity-40 disabled:hover:scale-100"
+                    class="grid w-full place-items-center rounded-xl p-0.5 hover:bg-paper-dark disabled:cursor-wait disabled:opacity-40"
                     :aria-label="entry.name"
                     :title="entry.name"
                     :disabled="uploading || myStickerBusy"
@@ -2116,6 +2071,8 @@ onBeforeUnmount(() => {
                 class="hidden"
                 @change="onMyStickerPicked"
               />
+            </div>
+              </div>
             </div>
           </div>
         </transition>
@@ -2171,7 +2128,7 @@ onBeforeUnmount(() => {
               />
               <button
                 type="button"
-                class="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-br from-washi-blue to-accent px-3.5 py-1.5 font-hand text-xs text-white shadow-sticker transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+                class="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 font-hand text-xs text-white shadow-sticker transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
                 :disabled="!text.trim() || scheduling"
                 @click="doSchedule()"
               >

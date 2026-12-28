@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
       <!-- 解锁按钮（4/5 位 PIN 手动提交；6 位自动） -->
       <button
         type="button"
-        class="rounded-full bg-gradient-to-r from-accent to-washi-pink px-10 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-wait disabled:opacity-60"
+        class="rounded-full bg-accent px-10 py-2.5 font-hand text-sm text-white shadow-sticker transition-transform hover:scale-[1.02] active:scale-95 disabled:cursor-wait disabled:opacity-60"
         :disabled="checking"
         @click="submit()"
       >

@@ -132,7 +132,7 @@ export interface ChatConfig {
 }
 
 export const chatConfig: ChatConfig = {
-  appVersion: '0.1.9',
+  appVersion: '0.2.0',
   brandStart: 'somoe',
   brandAccent: 'chat',
   defaultHomeserver: 'https://chat.gbk.ink',
