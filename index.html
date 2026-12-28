@@ -28,6 +28,19 @@
           if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark')
           }
+          var ts = localStorage.getItem('somoe-chat-theme-style')
+          if (ts === 'plain' || ts === 'christmas') {
+            document.documentElement.dataset.themeStyle = ts
+          } else if (ts === null || ts === '') {
+            // 默认主题：圣诞（与 useAppSettings 的默认值一致）
+            document.documentElement.dataset.themeStyle = 'christmas'
+          }
+          var uf = localStorage.getItem('somoe-chat-ui-font')
+          if (uf === 'kuaile' || uf === 'inter') {
+            document.documentElement.dataset.uiFont = uf
+          }
+          document.documentElement.dataset.highlight =
+            localStorage.getItem('somoe-chat-edge-highlight') === '1' ? '1' : '0'
         } catch (e) {}
       })()
     </script>

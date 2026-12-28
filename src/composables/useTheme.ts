@@ -74,11 +74,31 @@ watch(nightDark, (v) => localStorage.setItem(NIGHT_KEY, v ? '1' : '0'))
 watch(nightStart, (v) => localStorage.setItem(NIGHT_START_KEY, v))
 watch(nightEnd, (v) => localStorage.setItem(NIGHT_END_KEY, v))
 
+/**
+ * 按当前 DOM 状态与本地设置刷新浏览器主题色。
+ * 主题风格（手账/纯色/圣诞）与 AMOLED 都会影响底色，切换时需重新同步。
+ */
+export function syncMetaThemeColor(): void {
+  const dark = document.documentElement.classList.contains('dark')
+  const raw = localStorage.getItem('somoe-chat-theme-style')
+  // 缺省主题为圣诞（见 useAppSettings readThemeStyle）
+  const style = raw === 'plain' || raw === 'journal' ? raw : 'christmas'
+  const amoledOn = localStorage.getItem('somoe-chat-amoled') === '1'
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (!meta) return
+  if (dark) {
+    meta.content =
+      style === 'plain' ? '#000000' : style === 'christmas' ? '#0f1713' : amoledOn ? '#000000' : '#141630'
+  } else {
+    meta.content =
+      style === 'plain' ? '#ffffff' : style === 'christmas' ? '#fff7ef' : '#fff9f2'
+  }
+}
+
 function applyTheme(t: Theme) {
   document.documentElement.classList.toggle('dark', t === 'dark')
   document.documentElement.dataset.amoled = amoled.value && t === 'dark' ? '1' : '0'
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) meta.content = t === 'dark' ? (amoled.value ? '#000000' : '#141630') : '#fff9f2'
+  syncMetaThemeColor()
 }
 
 applyTheme(theme.value)

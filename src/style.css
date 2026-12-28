@@ -28,9 +28,66 @@
   --font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui,
     sans-serif;
 
-  /* 自己消息的贴纸渐变气泡（亮色：暖粉渐变）+ 折叠渐隐遮罩近似色 */
-  --own-bubble-gradient: linear-gradient(135deg, var(--color-accent), #f78fb3);
-  --own-bubble-fade: #fb9b95;
+  /* 自己消息的气泡（纯色，不用渐变）：亮色手账用 accent 纯色 + 深色字保证对比；
+     暗色 / 各主题风格在下方按需覆盖为「深底 + 亮字」 */
+  --own-bubble-bg: var(--color-accent);
+  --own-bubble-text: #2f2019;
+  --own-bubble-fade: var(--own-bubble-bg);
+}
+
+/* ---------- 界面字体（设置 → 外观；html[data-ui-font] 切换全站正文字体栈） ---------- */
+@font-face {
+  font-family: 'Inter';
+  src: url('/font/Inter/Inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --font-stack-system: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI",
+    system-ui, sans-serif;
+  --font-stack-kuaile: "ZCOOL KuaiLe", "Segoe Print", "KaiTi", "楷体", cursive;
+  --font-stack-inter: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  --font-ui: var(--font-stack-system);
+  /* 标题/手写装饰字体与界面字体统一（全局字体一致性；选站酷快乐体即全站手写风） */
+  --font-hand: var(--font-ui);
+  /* 界面字重基准（设置 → 外观 → 界面字重；body 继承，标题/按钮同步） */
+  --font-weight-ui: 400;
+}
+
+html[data-ui-font='kuaile'] {
+  --font-ui: var(--font-stack-kuaile);
+}
+html[data-ui-font='inter'] {
+  --font-ui: var(--font-stack-inter);
+}
+html[data-ui-font='system'],
+html:not([data-ui-font]) {
+  --font-ui: var(--font-stack-system);
+}
+
+/* 设置面板字体选项的实时预览 */
+.font-ui-system {
+  font-family: var(--font-stack-system);
+}
+.font-ui-kuaile {
+  font-family: var(--font-stack-kuaile);
+}
+.font-ui-inter {
+  font-family: var(--font-stack-inter);
+}
+
+/* 表单控件与正文同字体（浏览器默认给控件用自己的 UI 字体，会绕过界面字体设置） */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 /* starry-night healing: deep indigo with luminous pastels */
@@ -56,13 +113,10 @@
   --shadow-page: 0 12px 44px rgba(5, 4, 24, 0.6);
   --shadow-sticker: 0 4px 18px rgba(247, 159, 196, 0.35);
 
-  /* 自己消息气泡的暗色适配：accent / washi-pink 掺入夜靛蓝 → 深玫红渐变，白字仍清晰 */
-  --own-bubble-gradient: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-accent) 45%, #221d3f),
-    color-mix(in srgb, var(--color-washi-pink) 38%, #221d3f)
-  );
-  --own-bubble-fade: color-mix(in srgb, var(--color-accent) 45%, #221d3f);
+  /* 自己消息气泡的暗色适配：accent 掺入夜靛蓝 → 深色纯底 + 亮字（白字对比 ≥ 5:1） */
+  --own-bubble-bg: color-mix(in srgb, var(--color-accent) 34%, #171a33);
+  --own-bubble-text: #fdf9ff;
+  --own-bubble-fade: var(--own-bubble-bg);
 }
 
 /* AMOLED 纯黑（设置 → 系统「纯黑背景」开启且处于暗色时生效）：纸面换纯黑系，
@@ -81,13 +135,172 @@
   --shadow-page: 0 12px 44px rgba(0, 0, 0, 0.75);
   --shadow-sticker: 0 4px 18px rgba(247, 159, 196, 0.25);
 
-  /* 自己气泡掺色基底换近黑，渐变更贴纯黑底 */
-  --own-bubble-gradient: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-accent) 42%, #12100f),
-    color-mix(in srgb, var(--color-washi-pink) 35%, #12100f)
-  );
-  --own-bubble-fade: color-mix(in srgb, var(--color-accent) 42%, #12100f);
+  /* 自己气泡纯色底掺近黑，贴纯黑背景 */
+  --own-bubble-bg: color-mix(in srgb, var(--color-accent) 32%, #0d0d10);
+  --own-bubble-text: #ffffff;
+  --own-bubble-fade: var(--own-bubble-bg);
+}
+
+/* ---------- 主题风格（设置 → 外观；html[data-theme-style] 整套色板切换，
+   缺省（无属性）= 手账风格，即上面的奶油纸/夜星默认配色） ---------- */
+
+/* 纯色：纯白 × 纯黑一一对应，中性灰阶 + 收敛阴影，去掉手账暖色 */
+html[data-theme-style='plain'] {
+  --color-paper: #ffffff;
+  --color-paper-dark: #f4f4f5;
+  --color-paper-card: #ffffff;
+  --color-ink: #18181b;
+  --color-ink-soft: #8b8b93;
+  --color-line: #e4e4e7;
+
+  --color-washi-pink: #e4e4e7;
+  --color-washi-yellow: #ececef;
+  --color-washi-blue: #e4e4e7;
+  --color-washi-green: #ececef;
+  --color-washi-purple: #e4e4e7;
+
+  --shadow-tape: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.07);
+  --shadow-card-hover: 0 14px 34px rgba(0, 0, 0, 0.12);
+  --shadow-page: 0 10px 36px rgba(0, 0, 0, 0.1);
+  --shadow-sticker: 0 4px 14px rgba(0, 0, 0, 0.18);
+
+  --own-bubble-bg: var(--color-accent);
+  --own-bubble-text: #241a14;
+  --own-bubble-fade: var(--own-bubble-bg);
+}
+html[data-theme-style='plain'].dark {
+  --color-paper: #000000;
+  --color-paper-dark: #0e0e11;
+  --color-paper-card: #0a0a0c;
+  --color-ink: #f4f4f5;
+  --color-ink-soft: #9a9aa3;
+  --color-line: #222226;
+
+  --color-washi-pink: #26262b;
+  --color-washi-yellow: #2c2c31;
+  --color-washi-blue: #26262b;
+  --color-washi-green: #2c2c31;
+  --color-washi-purple: #26262b;
+
+  --shadow-tape: 0 2px 10px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.7);
+  --shadow-card-hover: 0 14px 40px rgba(0, 0, 0, 0.8);
+  --shadow-page: 0 12px 44px rgba(0, 0, 0, 0.75);
+  --shadow-sticker: 0 4px 14px rgba(0, 0, 0, 0.5);
+
+  --own-bubble-bg: color-mix(in srgb, var(--color-accent) 30%, #101014);
+  --own-bubble-text: #fafafa;
+  --own-bubble-fade: var(--own-bubble-bg);
+}
+/* 纯色主题不保留手账背景光斑 */
+html[data-theme-style='plain'] body {
+  background-image: none;
+}
+
+/* 圣诞（亮色）：雪白纸面 + 一品红深红 + 松针绿 / 金色点缀，正文深暖灰保证可读 */
+html[data-theme-style='christmas'] {
+  --color-paper: #fdfaf6;
+  --color-paper-dark: #f4ebe2;
+  --color-paper-card: #ffffff;
+  --color-ink: #372e2a;
+  --color-ink-soft: #7d6e66;
+  --color-line: #e9dccd;
+  --color-accent: #b23a2e;
+
+  --color-washi-pink: #e0a29c;
+  --color-washi-yellow: #dfc06e;
+  --color-washi-blue: #a3c6b4;
+  --color-washi-green: #7fb18a;
+  --color-washi-purple: #caa889;
+
+  --shadow-tape: 0 2px 8px rgba(110, 55, 40, 0.14);
+  --shadow-card: 0 6px 24px rgba(110, 55, 40, 0.1);
+  --shadow-card-hover: 0 14px 34px rgba(110, 55, 40, 0.18);
+  --shadow-page: 0 10px 36px rgba(110, 55, 40, 0.12);
+  --shadow-sticker: 0 4px 14px rgba(178, 58, 46, 0.3);
+
+  /* 圣诞亮色气泡：固定深一品红（不随 accent 变化），白字在任何强调色下都可读 */
+  --own-bubble-bg: #a3312a;
+  --own-bubble-text: #fff8f3;
+  --own-bubble-fade: var(--own-bubble-bg);
+}
+html[data-theme-style='christmas'] body {
+  background-image:
+    radial-gradient(1000px 640px at 86% -10%, rgba(178, 58, 46, 0.08), transparent 60%),
+    radial-gradient(900px 620px at -10% 110%, rgba(45, 122, 78, 0.1), transparent 55%);
+}
+html[data-theme-style='christmas'].dark {
+  --color-paper: #0f1713;
+  --color-paper-dark: #16211b;
+  --color-paper-card: #121b16;
+  --color-ink: #f3efe4;
+  --color-ink-soft: #a4b2a5;
+  --color-line: #26352b;
+  --color-accent: #ff7261;
+
+  --color-washi-pink: #e8908a;
+  --color-washi-yellow: #e6bd63;
+  --color-washi-blue: #79b78f;
+  --color-washi-green: #6fae87;
+  --color-washi-purple: #d8a76c;
+
+  --shadow-tape: 0 2px 10px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --shadow-card-hover: 0 14px 40px rgba(0, 0, 0, 0.68);
+  --shadow-page: 0 12px 44px rgba(0, 0, 0, 0.6);
+  --shadow-sticker: 0 4px 18px rgba(255, 114, 97, 0.3);
+
+  --own-bubble-bg: color-mix(in srgb, var(--color-accent) 32%, #0b1410);
+  --own-bubble-text: #f7f4ea;
+  --own-bubble-fade: var(--own-bubble-bg);
+}
+html[data-theme-style='christmas'].dark body {
+  background-image:
+    radial-gradient(1000px 640px at 85% -10%, rgba(255, 114, 97, 0.1), transparent 60%),
+    radial-gradient(900px 600px at -8% 112%, rgba(111, 174, 135, 0.12), transparent 55%),
+    radial-gradient(700px 500px at 50% 125%, rgba(230, 189, 99, 0.06), transparent 60%);
+}
+
+/* ---------- 边缘高光开关（设置 → 外观；默认 data-highlight="0"：
+   阴影全部关闭 + 背景光斑移除，界面更透亮简洁） ----------
+   注意：Tailwind v4 的 shadow-* 工具类在构建时把阴影值编进了类本身，
+   运行时改 --shadow-* 变量对它们无效——必须直接覆盖 box-shadow。
+   变量置为透明零阴影而非 none，保证与其它阴影组合（如 mention-pill）时合法。 */
+html[data-highlight='0'],
+html[data-highlight='0'].dark,
+html[data-highlight='0'][data-theme-style='plain'],
+html[data-highlight='0'][data-theme-style='plain'].dark,
+html[data-highlight='0'][data-theme-style='christmas'],
+html[data-highlight='0'][data-theme-style='christmas'].dark {
+  --shadow-tape: 0 0 0 0 transparent;
+  --shadow-card: 0 0 0 0 transparent;
+  --shadow-card-hover: 0 0 0 0 transparent;
+  --shadow-page: 0 0 0 0 transparent;
+  --shadow-sticker: 0 0 0 0 transparent;
+}
+
+/* 覆盖编译进类的阴影（含 hover/组合变体：用 class 子串匹配，未分层且更具体，直接胜出） */
+html[data-highlight='0'] [class*='shadow-tape'],
+html[data-highlight='0'] [class*='shadow-card'],
+html[data-highlight='0'] [class*='shadow-page'],
+html[data-highlight='0'] [class*='shadow-sticker'] {
+  box-shadow: none;
+}
+
+/* 和纸胶带的投影滤镜 / 任意 drop-shadow 工具类 */
+html[data-highlight='0'] .washi,
+html[data-highlight='0'] .drop-shadow {
+  filter: none;
+}
+
+/* 背景光斑（手账 / 圣诞 / 暗色极光）全部移除 */
+html[data-highlight='0'] body,
+html[data-highlight='0'].dark body,
+html[data-highlight='0'][data-theme-style='plain'] body,
+html[data-highlight='0'][data-theme-style='christmas'] body,
+html[data-highlight='0'][data-theme-style='christmas'].dark body {
+  background-image: none;
 }
 
 :root {
@@ -103,47 +316,48 @@
   overflow-wrap: anywhere;
 }
 
-/* 强调色色板（设置 → 系统选择，html[data-accent]；亮暗各自适配） */
-[data-accent='coral'] {
+/* 强调色色板（设置 → 外观选择，html[data-accent]；亮暗各自适配；
+   选择器与主题风格同级但位于其后 → 强调色永远优先于主题自带 accent） */
+html[data-accent='coral'] {
   --color-accent: #ff7a6b;
 }
-.dark[data-accent='coral'] {
+html[data-accent='coral'].dark {
   --color-accent: #ff968a;
 }
-[data-accent='rose'] {
+html[data-accent='rose'] {
   --color-accent: #f26d9d;
 }
-.dark[data-accent='rose'] {
+html[data-accent='rose'].dark {
   --color-accent: #ff8bb5;
 }
-[data-accent='grape'] {
+html[data-accent='grape'] {
   --color-accent: #9d7bf2;
 }
-.dark[data-accent='grape'] {
+html[data-accent='grape'].dark {
   --color-accent: #b39bff;
 }
-[data-accent='ocean'] {
+html[data-accent='ocean'] {
   --color-accent: #4f9cf9;
 }
-.dark[data-accent='ocean'] {
+html[data-accent='ocean'].dark {
   --color-accent: #74b3ff;
 }
-[data-accent='matcha'] {
+html[data-accent='matcha'] {
   --color-accent: #3fbf87;
 }
-.dark[data-accent='matcha'] {
+html[data-accent='matcha'].dark {
   --color-accent: #5fd6a2;
 }
-[data-accent='sunset'] {
+html[data-accent='sunset'] {
   --color-accent: #ff9345;
 }
-.dark[data-accent='sunset'] {
+html[data-accent='sunset'].dark {
   --color-accent: #ffaa66;
 }
-[data-accent='sakura'] {
+html[data-accent='sakura'] {
   --color-accent: #f78fc9;
 }
-.dark[data-accent='sakura'] {
+html[data-accent='sakura'].dark {
   --color-accent: #ffa6d8;
 }
 
@@ -243,6 +457,14 @@ summary {
   background-color: color-mix(in srgb, var(--color-washi-pink) 85%, transparent);
 }
 
+/* 隐藏滚动条但保留滚动（横向分区导航等） */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 html,
 body,
 #app {
@@ -250,7 +472,8 @@ body,
 }
 
 body {
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
+  font-weight: var(--font-weight-ui);
   color: var(--color-ink);
   overflow: hidden;
   background-color: var(--color-paper);
@@ -643,26 +866,42 @@ body {
       var(--shadow-tape);
   }
 
-  /* 自己的贴纸渐变气泡：背景由 --own-bubble-gradient 提供（暗色 .dark 覆盖为深玫红） */
+  /* 自己的气泡：纯色底 + 主题气泡正文色（不用渐变；亮色主题深字、暗色/圣诞亮色亮字） */
   .own-bubble {
-    background-image: var(--own-bubble-gradient);
+    background-color: var(--own-bubble-bg);
+    background-image: none;
+    color: var(--own-bubble-text);
   }
 
-  /* 自己的贴纸渐变气泡内：@ pill / 剧透换高对比配色（粉底配粉字几乎不可见，改白系） */
+  /* 气泡内部原白系文字跟随气泡正文色（亮色纯色气泡用深色字也不失可读性） */
+  .own-bubble .text-white {
+    color: var(--own-bubble-text);
+  }
+  .own-bubble .text-white\/90 {
+    color: color-mix(in srgb, var(--own-bubble-text) 90%, transparent);
+  }
+  .own-bubble .text-white\/80 {
+    color: color-mix(in srgb, var(--own-bubble-text) 80%, transparent);
+  }
+  .own-bubble .bg-white\/20 {
+    background-color: color-mix(in srgb, var(--own-bubble-text) 14%, transparent);
+  }
+
+  /* 气泡内 @ pill / 剧透用气泡正文色的半透明系，深浅主题都清晰 */
   .own-bubble .mention-pill {
-    background: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--own-bubble-text) 16%, transparent);
+    color: var(--own-bubble-text);
   }
   .own-bubble .mention-pill.mention-me,
   .own-bubble .mention-pill.mention-room {
-    background: rgba(255, 255, 255, 0.92);
-    color: var(--color-accent);
+    background: color-mix(in srgb, var(--own-bubble-text) 88%, transparent);
+    color: var(--own-bubble-bg);
   }
   .own-bubble .mx-spoiler {
-    background: rgba(255, 255, 255, 0.28);
+    background: color-mix(in srgb, var(--own-bubble-text) 24%, transparent);
   }
   .own-bubble .mx-spoiler.revealed {
-    background: rgba(255, 255, 255, 0.16);
+    background: color-mix(in srgb, var(--own-bubble-text) 12%, transparent);
   }
 
   /* gently floating stickers */

@@ -197,6 +197,8 @@ let dayTimer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
   const canvas = canvasRef.value
   if (canvas) ctx = canvas.getContext('2d')
+  // 先按视口初始化画布位图尺寸（否则停留在 300×150 默认值，粒子只在左上角一小片）
+  resizeCanvas()
   window.addEventListener('resize', resizeCanvas)
   document.addEventListener('visibilitychange', onVisibility)
   // 每小时复查一次（跨过午夜换特效窗口；开关关闭时保持静默）
@@ -217,7 +219,7 @@ watch(festiveEffects, () => evaluate())
 <template>
   <canvas
     ref="canvasRef"
-    class="pointer-events-none fixed inset-0 z-[70]"
+    class="pointer-events-none fixed inset-0 z-[70] h-full w-full"
     aria-hidden="true"
   ></canvas>
 </template>
