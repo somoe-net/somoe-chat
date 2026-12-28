@@ -100,7 +100,7 @@ The `dist/` produced by `pnpm build` is plain static files — host it with any 
 
 ## Asset Copyright & Disclaimer
 
-The **code** in this repository is open-sourced under the [MIT License](./LICENSE); the license does not cover assets:
+The **code** in this repository is released under the [MITNC-1.1 (MIT + No Capture License)](./LICENSE) (source-available, not OSI open source); the license does not cover assets:
 
 - **Sticker / emoji content**: no QQ / WeChat / character sticker / Lottie pack data or assets are bundled; all sticker packs are imported by users into their own browser. Users are responsible for the copyright compliance of the images / ZIP archives they import and send.
 - **Fonts**: `public/font/Inter/` (SIL Open Font License, see `LICENSE.txt` in that directory) and `public/ZCOOLKuaiLe-Regular/` (ZCOOL KuaiLe, copyrighted by its respective owner).
@@ -111,4 +111,4 @@ If you believe any content in this repository infringes your legitimate rights, 
 
 ## License
 
-[MIT](./LICENSE)
+[MITNC-1.1 (MIT + No Capture License)](./LICENSE)

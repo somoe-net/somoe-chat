@@ -100,7 +100,7 @@ pnpm build   # 类型检查 + 生产构建，产物在 dist/
 
 ## 素材版权与免责声明
 
-本仓库**代码**以 [MIT License](./LICENSE) 开源；代码许可不覆盖素材：
+本仓库**代码**以 [MITNC-1.1（MIT + No Capture License）](./LICENSE) 发布（source-available，非 OSI 开源协议）；代码许可不覆盖素材：
 
 - **表情包素材**：仓库不再内置任何 QQ / 微信 / 角色贴纸 / Lottie 等表情包数据与素材，表情包全部由用户自行导入到本机浏览器使用。用户导入的图片 / ZIP 及其发送内容由用户自行负责版权合规。
 - **字体**：`public/font/Inter/`（SIL Open Font License，见该目录 `LICENSE.txt`）与 `public/ZCOOLKuaiLe-Regular/`（站酷快乐体，版权归原权利人所有）。
@@ -111,4 +111,4 @@ pnpm build   # 类型检查 + 生产构建，产物在 dist/
 
 ## License
 
-[MIT](./LICENSE)
+[MITNC-1.1（MIT + No Capture License）](./LICENSE)
